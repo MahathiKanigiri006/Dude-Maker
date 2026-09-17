@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>DudeMaker - Edit Profile</title>
+
+    <!-- Google Font -->
+    <link rel="preconnect"
+          href="https://fonts.googleapis.com">
+
+    <link rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <!-- CSS -->
+    <link rel="stylesheet"
+          href="editProfile.css">
+</head>
+
+
+<body>
+
+
+<!-- =========================================
+     PAGE BACKGROUND
+========================================= -->
+
+<div class="background-shape shape-1"></div>
+<div class="background-shape shape-2"></div>
+<div class="background-shape shape-3"></div>
+
+
+<!-- =========================================
+     TOP HEADER
+========================================= -->
+
+<header class="top-header">
+
+
+    <!-- BRAND -->
+
+    <div class="brand">
+
+
+        <!-- EXACT LOGO SYMBOL -->
+
+        <img src="images/logo1.jpeg"
+             alt="DudeMaker Logo"
+             class="brand-symbol">
+
+
+        <!-- EXACT DUDEMAKER WORDMARK -->
+
+        <img src="images/maker.jpeg"
+             alt="DudeMaker"
+             class="brand-wordmark">
+
+
+    </div>
+
+
+
+    <!-- TOP NAVIGATION -->
+
+    <nav class="top-navigation">
+
+
+        <a href="#">
+            <i class="fa-solid fa-house"></i>
+            <span>Home</span>
+        </a>
+
+
+        <a href="#">
+            <i class="fa-solid fa-users"></i>
+            <span>Nearby</span>
+        </a>
+
+
+        <a href="#">
+            <i class="fa-regular fa-message"></i>
+            <span>Messages</span>
+        </a>
+
+
+        <a href="#">
+            <i class="fa-regular fa-bell"></i>
+            <span>Notifications</span>
+        </a>
+
+
+    </nav>
+
+
+
+    <!-- PROFILE ICON -->
+
+    <div class="header-profile">
+
+        <div class="header-profile-circle">
+            <i class="fa-solid fa-user"></i>
+        </div>
+
+        <i class="fa-solid fa-chevron-down"></i>
+
+    </div>
+
+
+</header>
+
+
+
+
+<!-- =========================================
+     PAGE LAYOUT
+========================================= -->
+
+<div class="page-layout">
+
+
+    <!-- =====================================
+         LEFT SIDEBAR
+    ====================================== -->
+
+    <aside class="sidebar">
+
+
+        <div class="sidebar-menu">
+
+
+            <a href="#"
+               class="sidebar-item active">
+
+                <i class="fa-solid fa-user"></i>
+
+                <span>Profile</span>
+
+            </a>
+
+
+
+            <a href="#"
+               class="sidebar-item">
+
+                <i class="fa-solid fa-location-dot"></i>
+
+                <span>Nearby Users</span>
+
+            </a>
+
+
+
+            <a href="#"
+               class="sidebar-item">
+
+                <i class="fa-solid fa-message"></i>
+
+                <span>Messages</span>
+
+                <span class="notification-badge">
+                    3
+                </span>
+
+            </a>
+
+
+
+            <a href="#"
+               class="sidebar-item">
+
+                <i class="fa-solid fa-bell"></i>
+
+                <span>Notifications</span>
+
+                <span class="notification-badge">
+                    5
+                </span>
+
+            </a>
+
+
+
+            <a href="#"
+               class="sidebar-item">
+
+                <i class="fa-solid fa-heart"></i>
+
+                <span>My Interests</span>
+
+            </a>
+
+
+
+            <a href="#"
+               class="sidebar-item">
+
+                <i class="fa-solid fa-gear"></i>
+
+                <span>Settings</span>
+
+            </a>
+
+
+        </div>
+
+
+
+        <!-- DECORATIVE SIDEBAR CONTENT -->
+
+        <div class="sidebar-bottom">
+
+
+            <div class="connection-illustration">
+
+                <div class="person person-one">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+
+                <div class="heart-small">
+                    <i class="fa-solid fa-heart"></i>
+                </div>
+
+                <div class="person person-two">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+
+            </div>
+
+
+            <h3>
+                Better Connections
+                <br>
+                Start Here
+            </h3>
+
+
+            <div class="small-line"></div>
+
+
+        </div>
+
+
+    </aside>
+
+
+
+
+    <!-- =====================================
+         MAIN CONTENT
+    ====================================== -->
+
+    <main class="main-content">
+
+
+        <!-- =================================
+             EDIT PROFILE CARD
+        ================================= -->
+
+        <section class="edit-card">
+
+
+            <!-- HEADER -->
+
+            <div class="edit-header">
+
+
+                <div class="edit-title">
+
+
+                    <div class="edit-title-icon">
+
+                        <i class="fa-solid fa-user"></i>
+
+                    </div>
+
+
+                    <div>
+
+                        <h1>
+                            Edit
+                            <span>Profile</span>
+                        </h1>
+
+                        <p>
+                            Update your information to keep your profile fresh and attractive!
+                        </p>
+
+                    </div>
+
+
+                </div>
+
+
+
+                <div class="edit-actions">
+
+                    <button
+                        type="button"
+                        class="cancel-button"
+                        id="cancelButton">
+
+                        Cancel
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="save-button"
+                        id="saveButton">
+
+                        Save Changes
+
+                    </button>
+
+                </div>
+
+
+            </div>
+
+
+
+
+            <!-- =================================
+                 PHOTO SECTION
+            ================================= -->
+
+            <div class="photo-section">
+
+
+                <!-- PROFILE PHOTO -->
+
+                <div class="profile-photo-area">
+
+
+                    <h3>
+                        Profile Photo
+                    </h3>
+
+
+                    <div class="profile-photo-wrapper">
+
+
+                        <img
+                            id="profileImage"
+                            src="images/Arjun.jpeg"
+                            alt="Profile Photo">
+
+
+                        <label
+                            for="profileUpload"
+                            class="photo-camera">
+
+                            <i class="fa-solid fa-camera"></i>
+
+                        </label>
+
+
+                        <input
+                            type="file"
+                            id="profileUpload"
+                            accept="image/*"
+                            hidden>
+
+
+                    </div>
+
+
+                    <p class="photo-help">
+
+                        Click to change
+                        <br>
+                        your profile photo
+
+                    </p>
+
+
+                </div>
+
+
+
+
+                <!-- COVER PHOTO -->
+
+                <div class="cover-photo-area">
+
+
+                    <h3>
+                        Cover Photo
+                    </h3>
+
+
+                    <div class="cover-wrapper">
+
+
+                        <img
+                            id="coverImage"
+                            src="images/cover.jpeg"
+                            alt="Cover Photo">
+
+
+                        <label
+                            for="coverUpload"
+                            class="change-cover">
+
+                            <i class="fa-solid fa-camera"></i>
+
+                            Change Cover
+
+                        </label>
+
+
+                        <input
+                            type="file"
+                            id="coverUpload"
+                            accept="image/*"
+                            hidden>
+
+
+                    </div>
+
+
+                    <p class="cover-help">
+                        Click to change your cover photo
+                    </p>
+
+
+                </div>
+
+
+            </div>
+
+
+
+
+            <!-- =================================
+                 PERSONAL DETAILS
+            ================================= -->
+
+            <div class="form-grid">
+
+
+                <!-- FULL NAME -->
+
+                <div class="form-group full-name">
+
+                    <label>
+                        Full Name
+                    </label>
+
+
+                    <div class="input-wrapper">
+
+                        <i class="fa-regular fa-user"></i>
+
+                        <input
+                            type="text"
+                            id="nameInput"
+                            value="Aarav">
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- AGE -->
+
+                <div class="form-group age-field">
+
+                    <label>
+                        Age
+                    </label>
+
+
+                    <div class="input-wrapper">
+
+                        <i class="fa-regular fa-calendar"></i>
+
+                        <input
+                            type="number"
+                            id="ageInput"
+                            value="20"
+                            min="13"
+                            max="100">
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- GENDER -->
+
+                <div class="form-group gender-field">
+
+                    <label>
+                        Gender
+                    </label>
+
+
+                    <div class="input-wrapper select-wrapper">
+
+                        <i class="fa-solid fa-mars"></i>
+
+
+                        <select id="genderInput">
+
+                            <option value="Male">
+                                Male
+                            </option>
+
+                            <option value="Female">
+                                Female
+                            </option>
+
+                            <option value="Other">
+                                Other
+                            </option>
+
+                        </select>
+
+
+                        <i class="fa-solid fa-chevron-down select-arrow"></i>
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- COLLEGE -->
+
+                <div class="form-group college-field">
+
+                    <label>
+                        College / Education
+                    </label>
+
+
+                    <div class="input-wrapper">
+
+                        <i class="fa-solid fa-graduation-cap"></i>
+
+                        <input
+                            type="text"
+                            id="educationInput"
+                            value="College Student">
+
+                    </div>
+
+                </div>
+
+
+
+                <!-- LOCATION -->
+
+                <div class="form-group location-field">
+
+                    <label>
+                        Location
+                    </label>
+
+
+                    <div class="input-wrapper">
+
+                        <i class="fa-solid fa-location-dot"></i>
+
+                        <input
+                            type="text"
+                            id="locationInput"
+                            value="India">
+
+                    </div>
+
+                </div>
+
+
+            </div>
+
+
+
+
+            <!-- =================================
+                 ABOUT ME
+            ================================= -->
+
+            <div class="form-group about-group">
+
+
+                <label>
+                    About Me
+                </label>
+
+
+                <div class="textarea-wrapper">
+
+
+                    <i class="fa-regular fa-file-lines"></i>
+
+
+                    <textarea
+                        id="aboutInput"
+                        maxlength="300">Hey! I’m Aarav, a college student who loves exploring new places, good conversations and meeting new people. Always up for a fun time! 😊</textarea>
+
+
+                    <span
+                        id="characterCount"
+                        class="character-count">
+
+                        0/300
+
+                    </span>
+
+
+                </div>
+
+
+            </div>
+
+
+
+
+            <!-- =================================
+                 INTERESTS
+            ================================= -->
+
+            <div class="interests-section">
+
+
+                <div class="interests-title">
+
+
+                    <i class="fa-solid fa-heart"></i>
+
+
+                    <h3>
+                        Interests
+                    </h3>
+
+
+                </div>
+
+
+
+                <div
+                    class="interests-container"
+                    id="interestsContainer">
+
+
+                    <!-- INTERESTS CREATED BY JS -->
+
+
+                </div>
+
+
+
+                <!-- ADD INTEREST -->
+
+                <button
+                    type="button"
+                    class="add-interest-button"
+                    id="addInterestButton">
+
+                    <i class="fa-solid fa-plus"></i>
+
+                    Add Interest
+
+                </button>
+
+
+            </div>
+
+
+        </section>
+
+
+
+
+        <!-- =================================
+             RIGHT COLUMN
+        ================================= -->
+
+        <aside class="right-column">
+
+
+            <!-- =================================
+                 PROFILE PREVIEW
+            ================================= -->
+
+            <section class="preview-card">
+
+
+                <div class="card-heading">
+
+                    <i class="fa-solid fa-eye"></i>
+
+                    <h2>
+                        Profile Preview
+                    </h2>
+
+                </div>
+
+
+
+                <!-- PREVIEW COVER -->
+
+                <div class="preview-cover">
+
+
+                    <img
+                        id="previewCover"
+                        src="images/cover.jpeg"
+                        alt="Cover">
+
+
+                    <div class="preview-profile-wrapper">
+
+
+                        <img
+                            id="previewProfile"
+                            src="images/Arjun.jpeg"
+                            alt="Profile">
+
+
+                        <span class="online-dot"></span>
+
+
+                    </div>
+
+
+                </div>
+
+
+
+
+                <!-- PREVIEW INFO -->
+
+                <div class="preview-content">
+
+
+                    <h2>
+
+                        <span id="previewName">
+                            Aarav
+                        </span>
+
+                        <i class="fa-solid fa-circle-check verified"></i>
+
+                        <span class="preview-age">
+                            ,
+                            <span id="previewAge">
+                                20
+                            </span>
+                        </span>
+
+                    </h2>
+
+
+
+                    <div class="preview-details">
+
+
+                        <span>
+
+                            <i class="fa-solid fa-mars"></i>
+
+                            <span id="previewGender">
+                                Male
+                            </span>
+
+                        </span>
+
+
+                        <span>
+
+                            <i class="fa-solid fa-graduation-cap"></i>
+
+                            <span id="previewEducation">
+                                College Student
+                            </span>
+
+                        </span>
+
+
+                        <span>
+
+                            <i class="fa-solid fa-location-dot"></i>
+
+                            <span id="previewLocation">
+                                India
+                            </span>
+
+                        </span>
+
+
+                    </div>
+
+
+
+                    <p
+                        class="preview-about"
+                        id="previewAbout">
+
+                    </p>
+
+
+
+                    <div
+                        class="preview-interests"
+                        id="previewInterests">
+
+                    </div>
+
+
+                </div>
+
+
+            </section>
+
+
+
+
+            <!-- =================================
+                 QUICK TIPS
+            ================================= -->
+
+            <section class="tips-card">
+
+
+                <div class="card-heading">
+
+                    <div class="tips-icon">
+
+                        <i class="fa-solid fa-lightbulb"></i>
+
+                    </div>
+
+                    <h2>
+                        Quick Tips
+                    </h2>
+
+                </div>
+
+
+                <div class="tip">
+
+                    <span class="check">
+
+                        <i class="fa-solid fa-check"></i>
+
+                    </span>
+
+                    <span>
+                        Use a clear and real photo
+                    </span>
+
+                </div>
+
+
+                <div class="tip">
+
+                    <span class="check">
+
+                        <i class="fa-solid fa-check"></i>
+
+                    </span>
+
+                    <span>
+                        Add your interests to match better
+                    </span>
+
+                </div>
+
+
+                <div class="tip">
+
+                    <span class="check">
+
+                        <i class="fa-solid fa-check"></i>
+
+                    </span>
+
+                    <span>
+                        Write a short and genuine about section
+                    </span>
+
+                </div>
+
+
+                <div class="tip">
+
+                    <span class="check">
+
+                        <i class="fa-solid fa-check"></i>
+
+                    </span>
+
+                    <span>
+                        Keep your information up to date
+                    </span>
+
+                </div>
+
+
+            </section>
+
+
+        </aside>
+
+
+    </main>
+
+</div>
+
+
+
+
+<!-- =========================================
+     ADD INTEREST MODAL
+========================================= -->
+
+<div
+    class="modal-overlay"
+    id="interestModal">
+
+
+    <div class="interest-modal">
+
+
+        <div class="modal-header">
+
+            <h3>
+                Add Interest
+            </h3>
+
+
+            <button
+                id="closeModal"
+                type="button">
+
+                <i class="fa-solid fa-xmark"></i>
+
+            </button>
+
+        </div>
+
+
+        <p>
+            Select an interest to add to your profile.
+        </p>
+
+
+        <div
+            class="interest-options"
+            id="interestOptions">
+
+
+        </div>
+
+
+    </div>
+
+</div>
+
+
+
+
+<!-- =========================================
+     SUCCESS MESSAGE
+========================================= -->
+
+<div
+    class="toast"
+    id="toast">
+
+    <i class="fa-solid fa-circle-check"></i>
+
+    <span>
+        Profile updated successfully!
+    </span>
+
+</div>
+
+
+
+
+<script src="editProfile.js"></script>
+
+</body>
+</html>
