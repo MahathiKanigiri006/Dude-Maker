@@ -6,8 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class DudemakerBackendApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(DudemakerBackendApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(DudemakerBackendApplication.class, args);
+    }
 }

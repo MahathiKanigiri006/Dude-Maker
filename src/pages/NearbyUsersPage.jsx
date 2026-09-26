@@ -1,39 +1,371 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { MapPin, Car, Footprints, ArrowRight, MoreVertical, SlidersHorizontal } from 'lucide-react'
-import { useLS, USERS, SEED_BLOCKED } from '../data'
+import {
+  MapPin,
+  Car,
+  Footprints,
+  ArrowRight,
+  MoreVertical,
+  SlidersHorizontal
+} from 'lucide-react'
+
+import { useLS, SEED_BLOCKED } from '../data'
 import Avatar from '../components/Avatar'
 import { Pill } from '../components/Bits'
+import API_BASE_URL from '../api/api'
 
 export default function NearbyUsersPage() {
   const [sp] = useSearchParams()
   const q = sp.get('q') || ''
-  const [g, setG] = useState('All'), [open, setOpen] = useState(false)
+
+  const [g, setG] = useState('All')
+  const [open, setOpen] = useState(false)
+
+  const [radius, setRadius] = useState(10)
+  const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
   const [blocked] = useLS('dm_blocked', SEED_BLOCKED)
+
+  // Get nearby users from Spring Boot
+  useEffect(() => {
+    const fetchNearbyUsers = async () => {
+      try {
+        setLoading(true)
+        setError('')
+
+        const token = localStorage.getItem('dm_token')
+
+        if (!token) {
+          setError('Please login again.')
+          setLoading(false)
+          return
+        }
+
+        const response = await fetch(
+          `${API_BASE_URL}/nearby?radius=${radius}`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        const text = await response.text()
+
+        let data = null
+
+        try {
+          data = text ? JSON.parse(text) : null
+        } catch {
+          data = null
+        }
+
+        if (!response.ok) {
+          throw new Error(
+            data?.message ||
+            data?.error ||
+            text ||
+            `Request failed with ${response.status}`
+          )
+        }
+
+        setUsers(Array.isArray(data) ? data : [])
+      } catch (err) {
+        console.error('Nearby users error:', err)
+        setError(err.message || 'Failed to load nearby users.')
+        setUsers([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchNearbyUsers()
+  }, [radius])
+
   const t = q.toLowerCase()
-  const list = USERS.filter(u => u.id !== 'aarav' && u.km <= 10 && !blocked.some(b => b.id === u.id) && (g === 'All' || u.gender === g) &&
-    (!t || [u.name, u.area, ...u.interests].some(s => s.toLowerCase().includes(t))))
+
+  const list = users.filter(u => {
+    const interests = (() => {
+      try {
+        return u.interests ? JSON.parse(u.interests) : []
+      } catch {
+        return []
+      }
+    })()
+
+    const genderMatch =
+      g === 'All' || u.gender === g
+
+    const searchMatch =
+      !t ||
+      [
+        u.displayName,
+        u.locationText,
+        u.college,
+        ...interests
+      ]
+        .filter(Boolean)
+        .some(s => String(s).toLowerCase().includes(t))
+
+    const isBlocked = blocked.some(
+      b => String(b.id) === String(u.userId)
+    )
+
+    return genderMatch && searchMatch && !isBlocked
+  })
+
+  const getInterests = (u) => {
+    try {
+      return u.interests ? JSON.parse(u.interests) : []
+    } catch {
+      return []
+    }
+  }
+
+  // Approximate travel times for UI
+  const getDriveTime = km =>
+    Math.max(1, Math.round(km * 2))
+
+  const getWalkTime = km =>
+    Math.max(1, Math.round(km * 12))
+
   return (
     <>
       <div className="toolbar right">
-        <div className="menu-wrap"><button className="btn btn-plain" onClick={() => setOpen(!open)}><SlidersHorizontal size={16}/> Filter</button>
-          {open && <div className="menu">{['All', 'Male', 'Female'].map(x => <button key={x} className={g === x ? 'on' : ''} onClick={() => { setG(x); setOpen(false) }}>{x}</button>)}</div>}</div>
+
+        <div className="menu-wrap">
+
+          <button
+            className="btn btn-plain"
+            onClick={() => setOpen(!open)}
+          >
+            <SlidersHorizontal size={16} />
+            Filter
+          </button>
+
+          {open && (
+            <div className="menu">
+
+              <button
+                className={g === 'All' ? 'on' : ''}
+                onClick={() => {
+                  setG('All')
+                  setOpen(false)
+                }}
+              >
+                All
+              </button>
+
+              <button
+                className={g === 'Male' ? 'on' : ''}
+                onClick={() => {
+                  setG('Male')
+                  setOpen(false)
+                }}
+              >
+                Male
+              </button>
+
+              <button
+                className={g === 'Female' ? 'on' : ''}
+                onClick={() => {
+                  setG('Female')
+                  setOpen(false)
+                }}
+              >
+                Female
+              </button>
+
+              <hr />
+
+              <small style={{ padding: '8px 12px', display: 'block' }}>
+                Distance
+              </small>
+
+              {[5, 10, 25, 50].map(x => (
+                <button
+                  key={x}
+                  className={radius === x ? 'on' : ''}
+                  onClick={() => {
+                    setRadius(x)
+                    setOpen(false)
+                  }}
+                >
+                  Within {x} km
+                </button>
+              ))}
+
+            </div>
+          )}
+
+        </div>
+
       </div>
-      <div className="section-head"><h2 className="h-loc"><MapPin size={26} fill="#6d28d9" color="#6d28d9"/> Nearby <span className="grad">Users</span></h2><span className="status"><MapPin size={14} color="#6d28d9"/> Showing users within 10 km</span></div>
-      {!list.length && <div className="card state"><b>No one matches your search</b><small>Try a different name, interest or filter.</small></div>}
-      <div className="cards3">
-        {list.map(u => (
-          <article className="card ncard" key={u.id}>
-            <Link to={'/user/' + u.id} className="ncard-top"><Avatar u={u} size={104} online/><div><b>{u.name}</b><small>{u.age} • {u.gender}</small></div></Link>
-            <Link to={'/user/' + u.id} className="dots" aria-label="Open profile"><MoreVertical size={18}/></Link>
-            <div className="pills">{u.interests.slice(0, 3).map((i, k) => <Pill key={i} name={i} i={k}/>)}</div>
-            <hr/>
-            <Link to={'/distance/' + u.id} className="dist-row"><b><MapPin size={19} fill="#6d28d9" color="#6d28d9"/> {u.km} km away</b>
-              <div><span><Car size={17} color="#3b3fc0"/> ~{u.drive} min</span><span><Footprints size={17} color="#3b3fc0"/> ~{u.walk} min</span></div></Link>
-            <Link to={'/user/' + u.id} className="btn btn-primary btn-block">View Profile <ArrowRight size={17}/></Link>
-          </article>
-        ))}
+
+      <div className="section-head">
+
+        <h2 className="h-loc">
+          <MapPin
+            size={26}
+            fill="#6d28d9"
+            color="#6d28d9"
+          />
+
+          Nearby <span className="grad">Users</span>
+        </h2>
+
+        <span className="status">
+          <MapPin size={14} color="#6d28d9" />
+          Showing users within {radius} km
+        </span>
+
       </div>
+
+      {/* Loading */}
+      {loading && (
+        <div className="card state">
+          <b>Finding nearby users...</b>
+          <small>Please wait.</small>
+        </div>
+      )}
+
+      {/* Error */}
+      {!loading && error && (
+        <div className="card state">
+          <b>Unable to load nearby users</b>
+          <small>{error}</small>
+        </div>
+      )}
+
+      {/* No users */}
+      {!loading && !error && !list.length && (
+        <div className="card state">
+          <b>No one matches your search</b>
+          <small>
+            Try a different name, interest, gender or distance.
+          </small>
+        </div>
+      )}
+
+      {/* Users */}
+      {!loading && !error && list.length > 0 && (
+        <div className="cards3">
+
+          {list.map(u => {
+
+            const interests = getInterests(u)
+
+            return (
+              <article
+                className="card ncard"
+                key={u.userId}
+              >
+
+                <Link
+                  to={'/user/' + u.userId}
+                  className="ncard-top"
+                >
+
+                  <Avatar
+                    u={{
+                      name: u.displayName,
+                      photo: u.profileImageUrl
+                    }}
+                    size={104}
+                    online
+                  />
+
+                  <div>
+                    <b>{u.displayName}</b>
+
+                    <small>
+                      {u.age} • {u.gender}
+                    </small>
+                  </div>
+
+                </Link>
+
+                <Link
+                  to={'/user/' + u.userId}
+                  className="dots"
+                  aria-label="Open profile"
+                >
+                  <MoreVertical size={18} />
+                </Link>
+
+                <div className="pills">
+
+                  {interests
+                    .slice(0, 3)
+                    .map((i, k) => (
+                      <Pill
+                        key={i}
+                        name={i}
+                        i={k}
+                      />
+                    ))}
+
+                </div>
+
+                <hr />
+
+                <Link
+                  to={'/distance/' + u.userId}
+                  className="dist-row"
+                >
+
+                  <b>
+                    <MapPin
+                      size={19}
+                      fill="#6d28d9"
+                      color="#6d28d9"
+                    />
+
+                    {u.distanceKm} km away
+                  </b>
+
+                  <div>
+
+                    <span>
+                      <Car
+                        size={17}
+                        color="#3b3fc0"
+                      />
+
+                      ~{getDriveTime(u.distanceKm)} min
+                    </span>
+
+                    <span>
+                      <Footprints
+                        size={17}
+                        color="#3b3fc0"
+                      />
+
+                      ~{getWalkTime(u.distanceKm)} min
+                    </span>
+
+                  </div>
+
+                </Link>
+
+                <Link
+                  to={'/user/' + u.userId}
+                  className="btn btn-primary btn-block"
+                >
+                  View Profile
+                  <ArrowRight size={17} />
+                </Link>
+
+              </article>
+            )
+          })}
+
+        </div>
+      )}
+
     </>
   )
 }
