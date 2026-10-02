@@ -1,17 +1,16 @@
 package com.dudemaker.service;
 
 import com.dudemaker.dto.NearbyUserResponse;
-import com.dudemaker.entity.Profile;
 import com.dudemaker.entity.User;
+import com.dudemaker.repository.NearbyUserView;
 import com.dudemaker.repository.ProfileRepository;
 import com.dudemaker.repository.UserRepository;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -28,102 +27,55 @@ public class NearbyUserService {
         this.userRepository = userRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<NearbyUserResponse> getNearbyUsers(Double radiusKm) {
 
         Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
 
         String email = authentication.getName();
 
-        User currentUser = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        // Get current user
+        User currentUser =
+                userRepository.findByEmail(email)
+                        .orElseThrow(() ->
+                                new RuntimeException("User not found"));
 
-        Profile currentProfile = profileRepository.findByUser(currentUser)
-                .orElseThrow(() -> new RuntimeException("Profile not found"));
+        // Convert kilometers to meters
+        double radiusMeters = radiusKm * 1000.0;
 
-        if (currentProfile.getLatitude() == null ||
-            currentProfile.getLongitude() == null) {
-
-            throw new RuntimeException(
-                    "Your location is not available. Please update your profile.");
-        }
-
-        double currentLat = currentProfile.getLatitude().doubleValue();
-        double currentLon = currentProfile.getLongitude().doubleValue();
-
-        List<Profile> profiles = profileRepository.findAll();
-
-        List<NearbyUserResponse> nearbyUsers = new ArrayList<>();
-
-        for (Profile profile : profiles) {
-
-            if (profile.getUser() == null) {
-                continue;
-            }
-
-            if (profile.getUser().getId().equals(currentUser.getId())) {
-                continue;
-            }
-
-            if (profile.getLatitude() == null ||
-                profile.getLongitude() == null) {
-                continue;
-            }
-
-            double distance = calculateDistance(
-                    currentLat,
-                    currentLon,
-                    profile.getLatitude().doubleValue(),
-                    profile.getLongitude().doubleValue()
-            );
-
-            if (distance <= radiusKm) {
-
-                nearbyUsers.add(
-                        new NearbyUserResponse(
-                                profile.getUser().getId(),
-                                profile.getDisplayName(),
-                                profile.getAge(),
-                                profile.getGender(),
-                                profile.getCollege(),
-                                profile.getLocationText(),
-                                profile.getInterests(),
-                                profile.getProfileImageUrl(),
-                                Math.round(distance * 10.0) / 10.0
-                        )
+        // PostGIS handles:
+        // 1. Checking current user's location
+        // 2. Radius filtering
+        // 3. Distance calculation
+        // 4. Blocked-user filtering
+        // 5. Sorting by distance
+        List<NearbyUserView> nearbyUsers =
+                profileRepository.findNearbyUsers(
+                        currentUser.getId(),
+                        radiusMeters
                 );
-            }
-        }
 
-        nearbyUsers.sort(
-                Comparator.comparing(NearbyUserResponse::getDistanceKm)
-        );
-
-        return nearbyUsers;
+        // Convert database projection to existing DTO
+        return nearbyUsers.stream()
+                .map(this::convertToResponse)
+                .toList();
     }
 
-    private double calculateDistance(
-            double lat1,
-            double lon1,
-            double lat2,
-            double lon2) {
+    private NearbyUserResponse convertToResponse(
+            NearbyUserView user) {
 
-        final double EARTH_RADIUS_KM = 6371.0;
-
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLon = Math.toRadians(lon2 - lon1);
-
-        double a =
-                Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                +
-                Math.cos(Math.toRadians(lat1))
-                * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLon / 2)
-                * Math.sin(dLon / 2);
-
-        double c =
-                2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-        return EARTH_RADIUS_KM * c;
+        return new NearbyUserResponse(
+                user.getUserId(),
+                user.getDisplayName(),
+                user.getAge(),
+                user.getGender(),
+                user.getCollege(),
+                user.getLocationText(),
+                user.getInterests(),
+                user.getProfileImageUrl(),
+                Math.round(user.getDistanceKm() * 10.0) / 10.0
+        );
     }
 }

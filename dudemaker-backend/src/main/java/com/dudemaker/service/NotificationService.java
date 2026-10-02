@@ -4,6 +4,7 @@ import com.dudemaker.entity.Notification;
 import com.dudemaker.entity.User;
 import com.dudemaker.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -47,5 +48,13 @@ public class NotificationService {
 
     public void deleteNotification(Long id) {
         notificationRepository.deleteById(id);
+    }
+    public long countUnread(Long userId) {
+        return notificationRepository.countUnreadByUserId(userId);
+    }
+
+    @Transactional
+    public void markAllAsRead(Long userId) {
+        notificationRepository.markAllReadByUserId(userId);
     }
 }

@@ -26,6 +26,13 @@ public class LoginActivity {
 
     @Column(name = "login_time")
     private LocalDateTime loginTime;
+    
+    @PrePersist
+    protected void onCreate() {
+        if (loginTime == null) {
+            loginTime = LocalDateTime.now();
+        }
+    }
 
     public Long getId() {
         return id;

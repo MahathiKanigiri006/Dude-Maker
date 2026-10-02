@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   MapPin,
@@ -85,16 +85,36 @@ export default function NearbyUsersPage() {
     fetchNearbyUsers()
   }, [radius])
 
+  /*
+   * Parse interests only once when users change.
+   * Previously JSON.parse() was called repeatedly
+   * during filtering and rendering.
+   */
+  const usersWithInterests = useMemo(() => {
+    return users.map(u => {
+      let interests = []
+
+      try {
+        interests = u.interests
+          ? JSON.parse(u.interests)
+          : []
+      } catch {
+        interests = []
+      }
+
+      return {
+        ...u,
+        parsedInterests: Array.isArray(interests)
+          ? interests
+          : []
+      }
+    })
+  }, [users])
+
   const t = q.toLowerCase()
 
-  const list = users.filter(u => {
-    const interests = (() => {
-      try {
-        return u.interests ? JSON.parse(u.interests) : []
-      } catch {
-        return []
-      }
-    })()
+  const list = usersWithInterests.filter(u => {
+    const interests = u.parsedInterests
 
     const genderMatch =
       g === 'All' || u.gender === g
@@ -108,7 +128,9 @@ export default function NearbyUsersPage() {
         ...interests
       ]
         .filter(Boolean)
-        .some(s => String(s).toLowerCase().includes(t))
+        .some(s =>
+          String(s).toLowerCase().includes(t)
+        )
 
     const isBlocked = blocked.some(
       b => String(b.id) === String(u.userId)
@@ -116,14 +138,6 @@ export default function NearbyUsersPage() {
 
     return genderMatch && searchMatch && !isBlocked
   })
-
-  const getInterests = (u) => {
-    try {
-      return u.interests ? JSON.parse(u.interests) : []
-    } catch {
-      return []
-    }
-  }
 
   // Approximate travel times for UI
   const getDriveTime = km =>
@@ -181,7 +195,12 @@ export default function NearbyUsersPage() {
 
               <hr />
 
-              <small style={{ padding: '8px 12px', display: 'block' }}>
+              <small
+                style={{
+                  padding: '8px 12px',
+                  display: 'block'
+                }}
+              >
                 Distance
               </small>
 
@@ -218,7 +237,10 @@ export default function NearbyUsersPage() {
         </h2>
 
         <span className="status">
-          <MapPin size={14} color="#6d28d9" />
+          <MapPin
+            size={14}
+            color="#6d28d9"
+          />
           Showing users within {radius} km
         </span>
 
@@ -256,7 +278,8 @@ export default function NearbyUsersPage() {
 
           {list.map(u => {
 
-            const interests = getInterests(u)
+            // Already parsed above — no JSON.parse() here
+            const interests = u.parsedInterests
 
             return (
               <article

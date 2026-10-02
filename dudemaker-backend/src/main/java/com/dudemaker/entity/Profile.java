@@ -1,6 +1,10 @@
 package com.dudemaker.entity;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -37,7 +41,9 @@ public class Profile {
     @Column(name = "about_me")
     private String aboutMe;
 
-    @Column(columnDefinition = "json")
+    // PostgreSQL JSONB column
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "interests", columnDefinition = "jsonb")
     private String interests;
 
     @Column(name = "profile_image_url")
@@ -51,7 +57,17 @@ public class Profile {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+    @PrePersist
+    protected void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        createdAt = now;
+        updatedAt = now;
+    }
 
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
     public Long getId() {
         return id;
     }

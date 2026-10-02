@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Client } from '@stomp/stompjs'
 import {
   Search,
   SquarePen,
@@ -20,82 +21,230 @@ export default function MessagesPage() {
   const [convos, setConvos] = useState([])
   const [loading, setLoading] = useState(true)
 
+  // Always holds the currently open chat id
+  // The WebSocket callback needs the latest value
+  const idRef = useRef(id)
+  idRef.current = id
+
+  const myId = Number(localStorage.getItem('dm_user_id'))
+
+  // ==========================================================
+  // Load all conversations
+  // ==========================================================
+  const loadConversations = async () => {
+
+    try {
+
+      const token = localStorage.getItem('dm_token')
+
+      if (!token) {
+        setLoading(false)
+        return
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/messages/conversations`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(
+          data?.message ||
+          data?.error ||
+          'Failed to load conversations'
+        )
+      }
+
+      setConvos(Array.isArray(data) ? data : [])
+
+    } catch (error) {
+
+      console.error('Conversation error:', error)
+      setConvos([])
+
+    } finally {
+
+      setLoading(false)
+
+    }
+  }
+
+  useEffect(() => {
+    loadConversations()
+  }, [])
+
+
+  // ==========================================================
+  // WebSocket - keep conversation list live
+  // ==========================================================
   useEffect(() => {
 
-    const loadConversations = async () => {
+    const token = localStorage.getItem('dm_token')
 
-      try {
+    if (!token) return
 
-        const token =
-          localStorage.getItem('dm_token')
+    const base = API_BASE_URL.replace(/\/api\/?$/, '')
+    const wsUrl = base.replace(/^http/, 'ws') + '/ws'
 
-        if (!token) {
-          setLoading(false)
-          return
+    let firstConnect = true
+
+    const client = new Client({
+
+      brokerURL: wsUrl,
+
+      connectHeaders: {
+        Authorization: `Bearer ${token}`
+      },
+
+      reconnectDelay: 3000,
+
+      onConnect: () => {
+
+        // After reconnect, refresh the conversation list
+        // to catch any missed messages
+        if (!firstConnect) {
+          loadConversations()
         }
 
-        const response = await fetch(
-          `${API_BASE_URL}/messages/conversations`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
+        firstConnect = false
+
+        client.subscribe(
+          '/user/queue/messages',
+          frame => {
+
+            const m = JSON.parse(frame.body)
+
+            const senderId = Number(m.sender?.id)
+            const receiverId = Number(m.receiver?.id)
+
+            const incoming = senderId !== myId
+
+            const otherId =
+              incoming
+                ? senderId
+                : receiverId
+
+            // Is this person's chat currently open?
+            const chatOpen =
+              String(idRef.current) === String(otherId)
+
+            setConvos(prev => {
+
+              const existing =
+                prev.find(
+                  c => Number(c.userId) === otherId
+                )
+
+              const unread =
+                (existing?.unreadCount || 0) +
+                (incoming && !chatOpen ? 1 : 0)
+
+              const updated = {
+
+                // Keep existing user information if available
+                userId: otherId,
+
+                displayName:
+                  existing?.displayName || 'User',
+
+                profileImageUrl:
+                  existing?.profileImageUrl || '',
+
+                lastMessage: m.content,
+
+                lastMessageTime: m.createdAt,
+
+                unreadCount: unread
+              }
+
+              // Move conversation to the top
+              return [
+                updated,
+                ...prev.filter(
+                  c => Number(c.userId) !== otherId
+                )
+              ]
+            })
           }
         )
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(
-            data?.message ||
-            data?.error ||
-            'Failed to load conversations'
-          )
-        }
-
-        setConvos(
-          Array.isArray(data) ? data : []
-        )
-
-      } catch (error) {
-
-        console.error(
-          'Conversation error:',
-          error
-        )
-
-        setConvos([])
-
-      } finally {
-
-        setLoading(false)
-
       }
-    }
+    })
 
-    loadConversations()
+    client.activate()
+
+    return () => {
+      client.deactivate()
+    }
 
   }, [])
 
 
-  const filtered = convos.filter(c =>
-    String(c.userId).includes(
-      q.toLowerCase()
+  // ==========================================================
+  // Opening a chat clears its unread badge
+  // ==========================================================
+  useEffect(() => {
+
+    if (!id) return
+
+    setConvos(prev =>
+      prev.map(c =>
+        String(c.userId) === String(id)
+          ? {
+              ...c,
+              unreadCount: 0
+            }
+          : c
+      )
     )
-  )
+
+  }, [id])
 
 
+  // ==========================================================
+  // Search conversations
+  // ==========================================================
+  const filtered = convos.filter(c => {
+
+    const searchText = q.toLowerCase()
+
+    return (
+      String(c.userId)
+        .toLowerCase()
+        .includes(searchText) ||
+
+      String(c.displayName || '')
+        .toLowerCase()
+        .includes(searchText)
+    )
+  })
+
+
+  // ==========================================================
+  // Loading state
+  // ==========================================================
   if (loading) {
 
     return (
       <div className="empty-convo">
-        <h2>Loading messages...</h2>
+
+        <h2>
+          Loading messages...
+        </h2>
+
       </div>
     )
-
   }
 
 
+  // ==========================================================
+  // No conversations
+  // ==========================================================
   if (!convos.length && !id) {
 
     return (
@@ -117,7 +266,9 @@ export default function MessagesPage() {
 
         </div>
 
-        <h2>No conversations yet</h2>
+        <h2>
+          No conversations yet
+        </h2>
 
         <p>
           Start a conversation with someone nearby
@@ -128,8 +279,11 @@ export default function MessagesPage() {
           to="/nearby"
           className="btn btn-primary btn-lg"
         >
+
           <UserPlus size={18} />
+
           Find People
+
         </Link>
 
       </div>
@@ -137,7 +291,11 @@ export default function MessagesPage() {
   }
 
 
+  // ==========================================================
+  // Main Messages Page
+  // ==========================================================
   return (
+
     <div
       className={
         'msg-grid' +
@@ -145,22 +303,34 @@ export default function MessagesPage() {
       }
     >
 
+      {/* =====================================================
+          Conversation List
+          ===================================================== */}
+
       <section className="card convo-list">
 
         <div className="row-between">
 
-          <h2>Messages</h2>
+          <h2>
+            Messages
+          </h2>
 
           <Link
             to="/nearby"
             aria-label="New message"
             className="icon-btn"
           >
+
             <SquarePen size={19} />
+
           </Link>
 
         </div>
 
+
+        {/* =================================================
+            Search
+            ================================================= */}
 
         <div className="field pillfield">
 
@@ -177,6 +347,10 @@ export default function MessagesPage() {
         </div>
 
 
+        {/* =================================================
+            Conversations
+            ================================================= */}
+
         <div className="convos">
 
           {filtered.map(c => (
@@ -185,8 +359,7 @@ export default function MessagesPage() {
               key={c.userId}
               conversation={c}
               active={
-                String(c.userId) ===
-                String(id)
+                String(c.userId) === String(id)
               }
             />
 
@@ -196,6 +369,10 @@ export default function MessagesPage() {
 
       </section>
 
+
+      {/* =====================================================
+          Chat
+          ===================================================== */}
 
       <section className="card chat">
 
@@ -208,84 +385,55 @@ export default function MessagesPage() {
 }
 
 
+/* =========================================================
+   Conversation Item
+
+   IMPORTANT:
+   No API call here anymore.
+
+   Before:
+   Every conversation made:
+   GET /messages/user/{userId}
+
+   Now:
+   We directly use:
+   conversation.displayName
+   conversation.profileImageUrl
+
+   These values are already returned by:
+   GET /messages/conversations
+   ========================================================= */
+
 function ConversationItem({
   conversation,
   active
 }) {
 
-  const [user, setUser] = useState(null)
+  // Build the user object directly from
+  // the conversation response.
+  const user = {
 
-  useEffect(() => {
+    id: conversation.userId,
 
-    const loadUser = async () => {
+    name:
+      conversation.displayName ||
+      'User',
 
-      try {
+    age: null,
 
-        const token =
-          localStorage.getItem('dm_token')
+    gender: '',
 
-        const response = await fetch(
-          `${API_BASE_URL}/profiles/${conversation.userId}`,
-          {
-            headers: {
-              Authorization:
-                `Bearer ${token}`
-            }
-          }
-        )
+    college: '',
 
-        const data =
-          await response.json()
+    location: '',
 
-        if (response.ok) {
+    area: '',
 
-          let interests = []
+    interests: [],
 
-          try {
-            interests = data.interests
-              ? JSON.parse(data.interests)
-              : []
-          } catch {
-            interests = []
-          }
-
-          setUser({
-            id: data.userId,
-            name: data.displayName,
-            age: data.age,
-            gender: data.gender,
-            college: data.college,
-            location: data.locationText,
-            area: data.locationText,
-            interests,
-            photo:
-              data.profileImageUrl || ''
-          })
-        }
-
-      } catch (error) {
-
-        console.error(
-          'Profile loading error:',
-          error
-        )
-
-      }
-
-    }
-
-    loadUser()
-
-  }, [conversation.userId])
-
-
-  if (!user) {
-
-    return (
-      <div className="convo">
-        <small>Loading...</small>
-      </div>
-    )
+    photo:
+      conversation.profileImageUrl ||
+      ''
   }
 
 
@@ -299,14 +447,19 @@ function ConversationItem({
       }
     >
 
+      {/* User Avatar */}
       <Avatar
         u={user}
         size={46}
       />
 
+
+      {/* User Information */}
       <div>
 
-        <b>{user.name}</b>
+        <b>
+          {user.name}
+        </b>
 
         <small>
           {conversation.lastMessage ||
@@ -316,9 +469,11 @@ function ConversationItem({
       </div>
 
 
+      {/* Time + unread count */}
       <div className="cmeta">
 
         <small>
+
           {conversation.lastMessageTime
             ? new Date(
                 conversation.lastMessageTime
@@ -329,15 +484,17 @@ function ConversationItem({
                   minute: '2-digit'
                 }
               )
-            : ''
-          }
+            : ''}
+
         </small>
 
 
         {conversation.unreadCount > 0 && (
 
           <em className="badge purple">
+
             {conversation.unreadCount}
+
           </em>
 
         )}

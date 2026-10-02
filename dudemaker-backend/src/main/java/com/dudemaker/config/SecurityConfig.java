@@ -51,8 +51,11 @@ public class SecurityConfig {
 
                 .requestMatchers(
                     "/",
+                    "/error",
                     "/api/hello",
-                    "/api/auth/**"
+                    "/api/auth/**",
+                    "/uploads/**",
+                    "/ws/**"
                 ).permitAll()
 
                 .anyRequest().authenticated()

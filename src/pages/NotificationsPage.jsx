@@ -8,12 +8,9 @@ import {
   MessageSquare,
   Heart,
   MapPin,
-  Star,
-  UserPlus,
-  Eye
+  Star
 } from 'lucide-react'
 
-import Avatar from '../components/Avatar'
 import API_BASE_URL from '../api/api'
 
 const IC = {
@@ -41,13 +38,14 @@ export default function NotificationsPage() {
   const [tab, setTab] = useState('all')
   const [loading, setLoading] = useState(true)
 
-  // Load notifications from backend
-  const loadNotifications = async () => {
+  // ==========================================================
+  // LOAD NOTIFICATIONS
+  // ==========================================================
 
+  const loadNotifications = async () => {
     try {
 
-      const token =
-        localStorage.getItem('dm_token')
+      const token = localStorage.getItem('dm_token')
 
       if (!token) {
         setLoading(false)
@@ -57,6 +55,7 @@ export default function NotificationsPage() {
       const response = await fetch(
         `${API_BASE_URL}/notifications`,
         {
+          method: 'GET',
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -73,45 +72,48 @@ export default function NotificationsPage() {
         )
       }
 
-      setItems(
-        Array.isArray(data)
-          ? data.map(n => ({
-              id: n.id,
-              type:
-                n.type === 'MESSAGE'
-                  ? 'msg'
-                  : n.type === 'FRIEND_REQUEST'
-                    ? 'req'
-                    : 'act',
+      const formatted = Array.isArray(data)
+        ? data.map(n => ({
+            id: n.id,
 
-              title: n.title || 'Notification',
+            type:
+              n.type === 'MESSAGE'
+                ? 'msg'
+                : n.type === 'FRIEND_REQUEST'
+                  ? 'req'
+                  : 'act',
 
-              text:
-                n.message || '',
+            title:
+              n.title || 'Notification',
 
-              time:
-                n.createdAt
-                  ? new Date(
-                      n.createdAt
-                    ).toLocaleString([], {
-                      dateStyle: 'short',
-                      timeStyle: 'short'
-                    })
-                  : '',
+            text:
+              n.type === 'MESSAGE'
+                ? 'You got a new message'
+                : (n.message || ''),
 
-              unread: !n.read,
+            time:
+              n.createdAt
+                ? new Date(n.createdAt).toLocaleString([], {
+                    dateStyle: 'short',
+                    timeStyle: 'short'
+                  })
+                : '',
 
-              pending: n.pending,
+            unread: !n.read,
 
-              u: n.actorUser?.id || null,
+            pending: n.pending,
 
-              icon:
-                n.type === 'MESSAGE'
-                  ? 'msg'
-                  : 'bell'
-            }))
-          : []
-      )
+            userId:
+              n.actorUser?.id || null,
+
+            icon:
+              n.type === 'MESSAGE'
+                ? 'msg'
+                : 'bell'
+          }))
+        : []
+
+      setItems(formatted)
 
     } catch (error) {
 
@@ -129,56 +131,161 @@ export default function NotificationsPage() {
     }
   }
 
-
   useEffect(() => {
     loadNotifications()
   }, [])
 
+  // ==========================================================
+  // COUNT
+  // ==========================================================
 
-  const cnt = t =>
-    items.filter(
-      n =>
-        n.unread &&
-        (t === 'all' || n.type === t)
+  const cnt = type => {
+    return items.filter(
+      item =>
+        item.unread &&
+        (
+          type === 'all' ||
+          item.type === type
+        )
     ).length
+  }
 
+  // ==========================================================
+  // MARK ONE AS READ
+  // ==========================================================
 
-  // Mark notification as read locally
-  const markRead = id => {
+  const markRead = async id => {
 
-    setItems(prev =>
-      prev.map(n =>
-        n.id === id
-          ? { ...n, unread: false }
-          : n
+    try {
+
+      const token =
+        localStorage.getItem('dm_token')
+
+      const response = await fetch(
+        `${API_BASE_URL}/notifications/${id}/read`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
       )
-    )
 
+      if (!response.ok) {
+        throw new Error(
+          'Failed to mark notification as read'
+        )
+      }
+
+      setItems(prev =>
+        prev.map(item =>
+          item.id === id
+            ? {
+                ...item,
+                unread: false
+              }
+            : item
+        )
+      )
+
+      // Tell top navbar to refresh bell
+      window.dispatchEvent(
+        new Event('notificationsUpdated')
+      )
+
+    } catch (error) {
+
+      console.error(
+        'Mark read error:',
+        error
+      )
+
+    }
   }
 
+  // ==========================================================
+  // MARK ALL AS READ
+  // ==========================================================
 
-  // Open notification
-  const open = n => {
+  const markAllRead = async () => {
 
-    markRead(n.id)
+    try {
 
-    if (n.type === 'msg' && n.u) {
-      nav('/messages/' + n.u)
+      const token =
+        localStorage.getItem('dm_token')
+
+      const response = await fetch(
+        `${API_BASE_URL}/notifications/read-all`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error(
+          'Failed to mark all notifications as read'
+        )
+      }
+
+      setItems(prev =>
+        prev.map(item => ({
+          ...item,
+          unread: false
+        }))
+      )
+
+      // Refresh top bell
+      window.dispatchEvent(
+        new Event('notificationsUpdated')
+      )
+
+    } catch (error) {
+
+      console.error(
+        'Mark all read error:',
+        error
+      )
+
     }
-
-    else if (n.u) {
-      nav('/user/' + n.u)
-    }
-
   }
 
+  // ==========================================================
+  // OPEN NOTIFICATION
+  // ==========================================================
+
+  const openNotification = async item => {
+
+    await markRead(item.id)
+
+    if (
+      item.type === 'msg' &&
+      item.userId
+    ) {
+      nav(`/messages/${item.userId}`)
+      return
+    }
+
+    if (item.userId) {
+      nav(`/user/${item.userId}`)
+    }
+  }
+
+  // ==========================================================
+  // FILTER
+  // ==========================================================
 
   const list = items.filter(
-    n =>
+    item =>
       tab === 'all' ||
-      n.type === tab
+      item.type === tab
   )
 
+  // ==========================================================
+  // LOADING
+  // ==========================================================
 
   if (loading) {
 
@@ -199,6 +306,7 @@ export default function NotificationsPage() {
 
             <div>
               <h1>Notifications</h1>
+
               <p className="sub">
                 Loading your notifications...
               </p>
@@ -212,6 +320,9 @@ export default function NotificationsPage() {
     )
   }
 
+  // ==========================================================
+  // MAIN PAGE
+  // ==========================================================
 
   return (
 
@@ -219,21 +330,23 @@ export default function NotificationsPage() {
 
       <section className="card pad">
 
+        {/* HEADER */}
+
         <div className="notif-head">
 
           <span className="ic-xl">
-
             <Bell
               size={32}
               fill="#6d28d9"
               color="#6d28d9"
             />
-
           </span>
 
           <div>
 
-            <h1>Notifications</h1>
+            <h1>
+              Notifications
+            </h1>
 
             <p className="sub">
               Stay updated with your connections,
@@ -242,17 +355,9 @@ export default function NotificationsPage() {
 
           </div>
 
-
           <button
             className="btn btn-outline"
-            onClick={() =>
-              setItems(prev =>
-                prev.map(n => ({
-                  ...n,
-                  unread: false
-                }))
-              )
-            }
+            onClick={markAllRead}
           >
 
             <Check size={16} />
@@ -264,74 +369,73 @@ export default function NotificationsPage() {
         </div>
 
 
-        {/* Tabs */}
+        {/* TABS */}
 
         <div className="tabs4">
 
-          {TABS.map(([k, label]) => (
+          {TABS.map(
+            ([key, label]) => (
 
-            <button
-              key={k}
-              className={
-                tab === k
-                  ? 'on'
-                  : ''
-              }
-              onClick={() =>
-                setTab(k)
-              }
-            >
+              <button
+                key={key}
+                className={
+                  tab === key
+                    ? 'on'
+                    : ''
+                }
+                onClick={() =>
+                  setTab(key)
+                }
+              >
 
-              {label}
+                {label}
 
-              {cnt(k) > 0 && (
+                {cnt(key) > 0 && (
+                  <em className="badge">
+                    {cnt(key)}
+                  </em>
+                )}
 
-                <em className="badge">
-                  {cnt(k)}
-                </em>
+              </button>
 
-              )}
-
-            </button>
-
-          ))}
+            )
+          )}
 
         </div>
 
 
-        {/* Notification list */}
+        {/* NOTIFICATIONS */}
 
         <div className="nlist">
 
-          {list.map(n => {
+          {list.map(item => {
 
-            const [I, bg, fg] =
-              IC[n.icon] || IC.bell
-
-            const B =
-              n.type === 'req'
-                ? UserPlus
-                : n.type === 'msg'
-                  ? MessageSquare
-                  : Eye
-
+            const [
+              Icon,
+              bg,
+              fg
+            ] =
+              IC[item.icon] ||
+              IC.bell
 
             return (
 
               <div
-                key={n.id}
+                key={item.id}
                 className={
                   'nitem' +
-                  (n.unread
-                    ? ' unread'
-                    : '')
+                  (
+                    item.unread
+                      ? ' unread'
+                      : ''
+                  )
                 }
               >
 
                 <button
                   className="nmain"
                   onClick={() =>
-                    open(n)
+                    openNotification(item)
                   }
                 >
 
@@ -342,18 +446,18 @@ export default function NotificationsPage() {
                       color: fg
                     }}
                   >
-
-                    <I size={22} />
-
+                    <Icon size={22} />
                   </span>
 
 
                   <div>
 
-                    <b>{n.title}</b>
+                    <b>
+                      {item.title}
+                    </b>
 
                     <small>
-                      {n.text}
+                      {item.text}
                     </small>
 
                   </div>
@@ -361,9 +465,9 @@ export default function NotificationsPage() {
 
                   <span className="ntime">
 
-                    {n.time}
+                    {item.time}
 
-                    {n.unread && (
+                    {item.unread && (
                       <i className="udot" />
                     )}
 
@@ -377,62 +481,9 @@ export default function NotificationsPage() {
 
                 </button>
 
-
-                {n.pending && (
-
-                  <div className="nactions">
-
-                    <button
-                      className="btn btn-primary sm"
-                      onClick={() =>
-                        setItems(prev =>
-                          prev.map(x =>
-                            x.id === n.id
-                              ? {
-                                  ...x,
-                                  pending: false,
-                                  unread: false,
-                                  text:
-                                    'is now your friend'
-                                }
-                              : x
-                          )
-                        )
-                      }
-                    >
-                      Accept
-                    </button>
-
-
-                    <button
-                      className="btn btn-outline sm"
-                      onClick={() =>
-                        setItems(prev =>
-                          prev.map(x =>
-                            x.id === n.id
-                              ? {
-                                  ...x,
-                                  pending: false,
-                                  unread: false,
-                                  text:
-                                    'request declined'
-                                }
-                              : x
-                          )
-                        )
-                      }
-                    >
-                      Decline
-                    </button>
-
-                  </div>
-
-                )}
-
               </div>
 
             )
-
           })}
 
 
@@ -449,7 +500,7 @@ export default function NotificationsPage() {
       </section>
 
 
-      {/* Right side */}
+      {/* RIGHT SIDE */}
 
       <aside className="notif-side">
 
@@ -480,6 +531,5 @@ export default function NotificationsPage() {
       </aside>
 
     </div>
-
   )
 }

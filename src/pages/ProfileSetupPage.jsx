@@ -1,74 +1,3 @@
-// import { useRef, useState } from 'react'
-// import { Link, useNavigate } from 'react-router-dom'
-// import { User, Camera, Upload, Pencil, Trash2, MapPin, Info, ShieldCheck, X, FileText, UserPlus, ArrowRight, Users, MessageSquare, Home, Mars, Venus, Transgender, Ban } from 'lucide-react'
-// import { useLS, DEFAULT_ME, INTERESTS } from '../data'
-// import { Pill, Waves } from '../components/Bits'
-
-// export default function ProfileSetupPage() {
-//   const nav = useNavigate(), file = useRef()
-//   const [me, setMe] = useLS('dm_me', DEFAULT_ME)
-//   const [auth, setAuth] = useLS('dm_auth', null)
-//   const [f, setF] = useState({ photo:'', name: me.name || '', gender: me.gender || '', location:'Madhapur, Hyderabad', about:'', interests:[] })
-//   const [q, setQ] = useState(''), [tried, setTried] = useState(false), [photoErr, setPhotoErr] = useState('')
-//   const pick = e => {
-//     const x = e.target.files[0]; if (!x) return
-//     if (!/^image\/(jpeg|png)$/.test(x.type) || x.size > 5 * 1024 * 1024) return setPhotoErr('Use a JPG or PNG under 5MB.')
-//     setPhotoErr(''); const r = new FileReader(); r.onload = () => setF(p => ({ ...p, photo: r.result })); r.readAsDataURL(x)
-//   }
-//   const E = { photo: !f.photo && 'Add a profile picture', name: !f.name.trim() && 'This field is required', gender: !f.gender && 'Select a gender', location: !f.location && 'Choose your location' }
-//   const submit = e => {
-//     e.preventDefault(); setTried(true); if (Object.values(E).some(Boolean)) return
-//     setMe({ ...me, name:f.name.trim(), gender:f.gender, location:f.location, about:f.about, interests:f.interests, photo:f.photo }); if (!auth) setAuth({ email:'guest@dudemaker.app' }); nav('/home')
-//   }
-//   const tog = i => setF({ ...f, interests: f.interests.includes(i) ? f.interests.filter(x => x !== i) : [...f.interests, i] })
-//   const G = [['Male',Mars],['Female',Venus],['Other',Transgender],['Prefer not to say',Ban]]
-//   const Err = ({ k }) => tried && E[k] ? <p className="err">{E[k]}</p> : null
-//   return (
-//     <div className="setup">
-//       <Waves/>
-//       <header className="setup-head">
-//         <Link to="/"><img className="lp-logo" src="/reference/logo.jpg" alt="DudeMaker"/></Link>
-//         <div className="steps"><span className="on"><i><User size={15}/></i> Profile Setup</span><hr/><span><i><Home size={15}/></i> Home</span></div>
-//       </header>
-//       <div className="setup-grid">
-//         <form className="card setup-card" onSubmit={submit} noValidate>
-//           <div className="reg-head"><span className="ic-lg"><User size={26}/></span><div><h2>Create Your <span className="grad">Profile</span></h2><p className="sub">Complete your profile to start discovering people around you.</p></div></div>
-//           <label>Profile Picture <b className="req">*</b></label>
-//           <div className="photo-row">
-//             <div className="photo-circle" onClick={() => file.current.click()}>{f.photo ? <img src={f.photo} alt="Your profile"/> : <User size={64} fill="#8b8fe0" color="#8b8fe0"/>}<span className="cam"><Camera size={16}/></span></div>
-//             <div className="photo-btns">
-//               <input ref={file} type="file" accept="image/png,image/jpeg" hidden onChange={pick}/>
-//               <button type="button" className="btn btn-primary" onClick={() => file.current.click()}><Upload size={17}/> Upload Photo</button>
-//               <button type="button" className="btn btn-outline" onClick={() => file.current.click()}><Pencil size={16}/> Change Photo</button>
-//               <button type="button" className="btn btn-outline" onClick={() => setF({ ...f, photo:'' })}><Trash2 size={16}/> Remove Photo</button>
-//               <small>JPG, PNG (Max 5MB)</small>
-//             </div>
-//           </div>
-//           {photoErr && <p className="err">{photoErr}</p>}<Err k="photo"/>
-//           <label>Display Name <b className="req">*</b></label>
-//           <div className="field"><User size={20}/><input placeholder="Enter your display name" value={f.name} onChange={e => setF({ ...f, name:e.target.value })}/></div><Err k="name"/>
-//           <label>Gender <b className="req">*</b></label>
-//           <div className="seg four">{G.map(([g, I]) => <button type="button" key={g} className={f.gender === g ? 'on' : ''} onClick={() => setF({ ...f, gender:g })}><I size={17}/>{g}</button>)}</div><Err k="gender"/>
-//           <label>Location <b className="req">*</b></label>
-//           <div className="field"><MapPin size={20}/><input placeholder="Search for your location (e.g., city, area, or landmark)" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && q.trim()) { e.preventDefault(); setF({ ...f, location:q.trim() }); setQ('') } }}/></div>
-//           {f.location && <div className="loc-row"><span className="loc"><MapPin size={17} fill="#6d28d9" color="#6d28d9"/>{f.location}<button type="button" onClick={() => setF({ ...f, location:'' })} aria-label="Clear location"><X size={15}/></button></span><span className="approx"><ShieldCheck size={15}/> Location is approximate</span></div>}
-//           <Err k="location"/>
-//           <div className="info"><Info size={16}/> Your exact location will never be shown to other users. It is used only for nearby-user discovery and distance calculations.</div>
-//           <label>About Me</label>
-//           <div className="field area"><FileText size={19}/><textarea maxLength={200} placeholder="Tell others a little about yourself..." value={f.about} onChange={e => setF({ ...f, about:e.target.value })}/></div><small className="count">{f.about.length}/200</small>
-//           <label>Interests <small>Select a few interests (optional)</small></label>
-//           <div className="chips">{INTERESTS.slice(0, 8).map((i, k) => <button type="button" key={i} className={'chip-btn' + (f.interests.includes(i) ? ' on' : '')} onClick={() => tog(i)}><Pill name={i} i={k}/></button>)}</div>
-//           <button className="btn btn-primary btn-block btn-lg" type="submit"><UserPlus size={19}/> Create Profile <ArrowRight size={19}/></button>
-//         </form>
-//         <aside className="setup-side">
-//           <div className="setup-art"><img src="/reference/landing.jpg" alt="Two friends smiling"/><span className="script">Good<br/>Vibes<br/>Only</span></div>
-//           {[[Users,'Real People','Meet genuine people, not just profiles.','#efe7ff','#6d28d9'],[MessageSquare,'Meaningful Connections','Make friends, share moments and build real connections.','#ffe4f6','#e11fb4'],[ShieldCheck,'Your Privacy Matters','Your exact location is never shared.','#e2f0ff','#1673ff']].map(([I,t,d,bg,fg]) => (
-//             <div className="bullet" key={t}><span style={{ background: bg, color: fg }}><I size={22}/></span><div><b>{t}</b><small>{d}</small></div></div>))}
-//         </aside>
-//       </div>
-//     </div>
-//   )
-// }
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
@@ -108,7 +37,7 @@ export default function ProfileSetupPage() {
     photo: '',
     name: me.name || '',
     gender: me.gender || '',
-    location: 'Madhapur, Hyderabad',
+    location: '',
     about: '',
     interests: []
   })
@@ -117,7 +46,152 @@ export default function ProfileSetupPage() {
   const [tried, setTried] = useState(false)
   const [photoErr, setPhotoErr] = useState('')
 
+  // ==========================================================
+  // GET CURRENT DEVICE LOCATION
+  // ==========================================================
+
+  const getCurrentLocation = () => {
+    return new Promise((resolve, reject) => {
+
+      if (!navigator.geolocation) {
+        reject(
+          new Error(
+            'Geolocation is not supported by your browser.'
+          )
+        )
+        return
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        position => {
+
+          const latitude = position.coords.latitude
+          const longitude = position.coords.longitude
+
+          console.log('Latitude:', latitude)
+          console.log('Longitude:', longitude)
+
+          resolve({
+            latitude,
+            longitude
+          })
+        },
+
+        error => {
+
+          console.error(
+            'Location permission/error:',
+            error
+          )
+
+          if (error.code === 1) {
+            reject(
+              new Error(
+                'Location permission was denied. Please allow location access and try again.'
+              )
+            )
+          } else if (error.code === 2) {
+            reject(
+              new Error(
+                'Unable to determine your location. Please try again.'
+              )
+            )
+          } else if (error.code === 3) {
+            reject(
+              new Error(
+                'Location request timed out. Please try again.'
+              )
+            )
+          } else {
+            reject(
+              new Error(
+                'Unable to get your current location.'
+              )
+            )
+          }
+        },
+
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0
+        }
+      )
+    })
+  }
+  // ==========================================================
+// GET COORDINATES FROM SELECTED LOCATION
+// ==========================================================
+
+const getCoordinates = async (location) => {
+
+  const searchLocation =
+    `${location.trim()}, India`
+
+  const url =
+    `https://nominatim.openstreetmap.org/search` +
+    `?format=jsonv2` +
+    `&limit=1` +
+    `&countrycodes=in` +
+    `&addressdetails=1` +
+    `&q=${encodeURIComponent(searchLocation)}`
+
+  const response = await fetch(url, {
+    method: 'GET',
+    cache: 'no-store',
+    headers: {
+      'Accept': 'application/json'
+    }
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      'Unable to find location.'
+    )
+  }
+
+  const results = await response.json()
+
+  if (!results.length) {
+    throw new Error(
+      `Location "${location}" not found. Please enter a valid Indian city or location.`
+    )
+  }
+
+  const latitude =
+    Number(results[0].lat)
+
+  const longitude =
+    Number(results[0].lon)
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude)
+  ) {
+    throw new Error(
+      `Invalid coordinates received for "${location}".`
+    )
+  }
+
+  console.log('Location:', location)
+  console.log('Latitude:', latitude)
+  console.log('Longitude:', longitude)
+  console.log(
+    'Matched place:',
+    results[0].display_name
+  )
+
+  return {
+    latitude,
+    longitude
+  }
+}
+  // ==========================================================
+  // IMAGE PICKER
+  // ==========================================================
+
   const pick = e => {
+
     const x = e.target.files[0]
 
     if (!x) return
@@ -126,7 +200,11 @@ export default function ProfileSetupPage() {
       !/^image\/(jpeg|png)$/.test(x.type) ||
       x.size > 5 * 1024 * 1024
     ) {
-      return setPhotoErr('Use a JPG or PNG under 5MB.')
+      setPhotoErr(
+        'Use a JPG or PNG under 5MB.'
+      )
+
+      return
     }
 
     setPhotoErr('')
@@ -142,29 +220,44 @@ export default function ProfileSetupPage() {
     r.readAsDataURL(x)
   }
 
+  // ==========================================================
+  // VALIDATION
+  // ==========================================================
+
   const E = {
     photo: !f.photo && 'Add a profile picture',
     name: !f.name.trim() && 'This field is required',
     gender: !f.gender && 'Select a gender',
-    location: !f.location && 'Choose your location'
+    location:
+  !f.location.trim() &&
+  'Choose your location'
   }
 
-  // Calculate age automatically from DOB
+  // ==========================================================
+  // CALCULATE AGE FROM DOB
+  // ==========================================================
+
   const calculateAge = dob => {
+
     if (!dob) return null
 
     const birthDate = new Date(dob)
     const today = new Date()
 
-    let age = today.getFullYear() - birthDate.getFullYear()
+    let age =
+      today.getFullYear() -
+      birthDate.getFullYear()
 
     const monthDifference =
-      today.getMonth() - birthDate.getMonth()
+      today.getMonth() -
+      birthDate.getMonth()
 
     if (
       monthDifference < 0 ||
-      (monthDifference === 0 &&
-        today.getDate() < birthDate.getDate())
+      (
+        monthDifference === 0 &&
+        today.getDate() < birthDate.getDate()
+      )
     ) {
       age--
     }
@@ -172,18 +265,27 @@ export default function ProfileSetupPage() {
     return age
   }
 
-  // Create profile in Spring Boot
+  // ==========================================================
+  // CREATE PROFILE
+  // ==========================================================
+
   const submit = async e => {
+
     e.preventDefault()
 
     setTried(true)
 
-    if (Object.values(E).some(Boolean)) return
+    if (Object.values(E).some(Boolean)) {
+      return
+    }
 
-    const userId = localStorage.getItem('dm_user_id')
-    const token = localStorage.getItem('dm_token')
+    const userId =
+      localStorage.getItem('dm_user_id')
 
-    // DOB was saved during registration
+    const token =
+      localStorage.getItem('dm_token')
+
+    // DOB saved during registration
     const account = JSON.parse(
       localStorage.getItem('dm_account') || '{}'
     )
@@ -191,18 +293,52 @@ export default function ProfileSetupPage() {
     const age = calculateAge(account.dob)
 
     if (!userId || !token) {
+
       alert('Please login again.')
+
       nav('/login')
+
       return
     }
 
     if (!age) {
-      alert('Date of birth not found. Please register again.')
+
+      alert(
+        'Date of birth not found. Please register again.'
+      )
+
       nav('/register')
+
       return
     }
 
     try {
+
+      // ======================================================
+      // GET REAL DEVICE LOCATION
+      // ======================================================
+
+      const location =
+        f.location?.trim()
+
+      if (!location) {
+        throw new Error(
+          'Location is required.'
+        )
+      }
+
+const coordinates =
+  await getCoordinates(location)
+
+      console.log(
+        'User coordinates:',
+        coordinates
+      )
+
+      // ======================================================
+      // CREATE PROFILE
+      // ======================================================
+
       const response = await fetch(
         `${API_BASE_URL}/profiles/${userId}`,
         {
@@ -214,39 +350,64 @@ export default function ProfileSetupPage() {
           },
 
           body: JSON.stringify({
-            displayName: f.name.trim(),
+
+            displayName:
+              f.name.trim(),
 
             age: age,
 
-            gender: f.gender,
+            gender:
+              f.gender,
 
-            college: me.college || '',
+            college:
+              me.college || '',
 
-            locationText: f.location,
+            locationText:
+              f.location,
 
-            // Temporary coordinates for Madhapur, Hyderabad
-            latitude: me.latitude || 17.4483,
-            longitude: me.longitude || 78.3915,
+            // IMPORTANT:
+            // REAL GPS COORDINATES
+            latitude:
+              coordinates.latitude,
 
-            aboutMe: f.about,
+            longitude:
+              coordinates.longitude,
 
-            interests: JSON.stringify(f.interests),
+            aboutMe:
+              f.about,
 
-            profileImageUrl: '',
+            interests:
+              JSON.stringify(
+                f.interests
+              ),
 
-            coverImageUrl: ''
+            profileImageUrl:
+              '',
+
+            coverImageUrl:
+              ''
           })
         }
       )
 
-      const responseText = await response.text()
+      // ======================================================
+      // READ BACKEND RESPONSE
+      // ======================================================
+
+      const responseText =
+        await response.text()
 
       let data = {}
 
       if (responseText) {
+
         try {
-          data = JSON.parse(responseText)
+
+          data =
+            JSON.parse(responseText)
+
         } catch {
+
           console.error(
             'Backend returned non-JSON response:',
             responseText
@@ -255,6 +416,7 @@ export default function ProfileSetupPage() {
       }
 
       if (!response.ok) {
+
         throw new Error(
           data.message ||
           responseText ||
@@ -262,31 +424,175 @@ export default function ProfileSetupPage() {
         )
       }
 
-      // Save profile locally also
+      console.log(
+        'Profile created:',
+        data
+      )
+
+      // ======================================================
+      // UPLOAD PROFILE IMAGE
+      // ======================================================
+
+      if (f.photo) {
+
+        try {
+
+          // Convert Base64 image back to File
+          const imageResponse =
+            await fetch(f.photo)
+
+          const blob =
+            await imageResponse.blob()
+
+          const extension =
+            blob.type === 'image/png'
+              ? 'png'
+              : 'jpg'
+
+          const imageFile =
+            new File(
+              [blob],
+              `profile.${extension}`,
+              {
+                type: blob.type
+              }
+            )
+
+          const formData =
+            new FormData()
+
+          formData.append(
+            'image',
+            imageFile
+          )
+
+          const imageUploadResponse =
+            await fetch(
+              `${API_BASE_URL}/profiles/${userId}/image`,
+              {
+                method: 'POST',
+
+                headers: {
+                  'Authorization':
+                    `Bearer ${token}`
+                },
+
+                body: formData
+              }
+            )
+
+          const imageText =
+            await imageUploadResponse.text()
+
+          if (!imageUploadResponse.ok) {
+
+            throw new Error(
+              imageText ||
+              'Profile image upload failed.'
+            )
+          }
+
+          console.log(
+            'Profile image uploaded:',
+            imageText
+          )
+
+          // Use backend image URL instead of Base64
+          data.profileImageUrl =
+            imageText
+
+        } catch (imageError) {
+
+          console.error(
+            'Profile image upload error:',
+            imageError
+          )
+
+          // Profile is already created,
+          // so don't fail the entire profile creation.
+          alert(
+            'Profile created, but profile image upload failed.'
+          )
+        }
+      }
+
+      // ======================================================
+      // SAVE PROFILE LOCALLY
+      // ======================================================
+
       setMe({
+
         ...me,
-        name: f.name.trim(),
-        gender: f.gender,
-        age: age,
-        location: f.location,
-        about: f.about,
-        interests: f.interests,
-        photo: f.photo
+
+        id:
+          userId,
+
+        userId:
+          userId,
+
+        name:
+          f.name.trim(),
+
+        gender:
+          f.gender,
+
+        age:
+          age,
+
+        location:
+          f.location,
+
+        about:
+          f.about,
+
+        interests:
+          f.interests,
+
+        photo:
+          data.profileImageUrl ||
+          f.photo,
+
+        // Save coordinates locally too
+        latitude:
+          coordinates.latitude,
+
+        longitude:
+          coordinates.longitude
       })
 
+      // ======================================================
+      // SAVE AUTH DATA
+      // ======================================================
+
       if (!auth) {
+
         setAuth({
-          email: localStorage.getItem('dm_email'),
-          userId: userId,
-          token: token
+
+          email:
+            localStorage.getItem(
+              'dm_email'
+            ),
+
+          userId:
+            userId,
+
+          token:
+            token
         })
       }
 
-      alert('Profile created successfully!')
+      // ======================================================
+      // SUCCESS
+      // ======================================================
+
+      alert(
+        'Profile created successfully!'
+      )
 
       nav('/home')
 
     } catch (error) {
+
       console.error(
         'Profile creation error:',
         error
@@ -299,56 +605,110 @@ export default function ProfileSetupPage() {
     }
   }
 
-  const tog = i =>
+  // ==========================================================
+  // INTEREST TOGGLE
+  // ==========================================================
+
+  const tog = i => {
+
     setF({
+
       ...f,
-      interests: f.interests.includes(i)
-        ? f.interests.filter(x => x !== i)
-        : [...f.interests, i]
+
+      interests:
+        f.interests.includes(i)
+
+          ? f.interests.filter(
+              x => x !== i
+            )
+
+          : [
+              ...f.interests,
+              i
+            ]
     })
+  }
+
+  // ==========================================================
+  // GENDER OPTIONS
+  // ==========================================================
 
   const G = [
+
     ['Male', Mars],
+
     ['Female', Venus],
+
     ['Other', Transgender],
+
     ['Prefer not to say', Ban]
+
   ]
 
+  // ==========================================================
+  // ERROR COMPONENT
+  // ==========================================================
+
   const Err = ({ k }) =>
+
     tried && E[k]
-      ? <p className="err">{E[k]}</p>
+
+      ? (
+        <p className="err">
+          {E[k]}
+        </p>
+      )
+
       : null
 
+  // ==========================================================
+  // UI
+  // ==========================================================
+
   return (
+
     <div className="setup">
+
       <Waves />
 
       <header className="setup-head">
+
         <Link to="/">
+
           <img
             className="lp-logo"
             src="/reference/logo.jpg"
             alt="DudeMaker"
           />
+
         </Link>
 
         <div className="steps">
+
           <span className="on">
+
             <i>
               <User size={15} />
             </i>
+
             Profile Setup
+
           </span>
 
           <hr />
 
           <span>
+
             <i>
               <Home size={15} />
             </i>
+
             Home
+
           </span>
+
         </div>
+
       </header>
 
       <div className="setup-grid">
@@ -360,47 +720,82 @@ export default function ProfileSetupPage() {
         >
 
           <div className="reg-head">
+
             <span className="ic-lg">
+
               <User size={26} />
+
             </span>
 
             <div>
+
               <h2>
-                Create Your <span className="grad">Profile</span>
+
+                Create Your{' '}
+
+                <span className="grad">
+                  Profile
+                </span>
+
               </h2>
 
               <p className="sub">
-                Complete your profile to start discovering people around you.
+
+                Complete your profile to start
+                discovering people around you.
+
               </p>
+
             </div>
+
           </div>
 
+          {/* ==================================================
+              PROFILE PICTURE
+          ================================================== */}
+
           <label>
-            Profile Picture <b className="req">*</b>
+
+            Profile Picture{' '}
+
+            <b className="req">
+              *
+            </b>
+
           </label>
 
           <div className="photo-row">
 
             <div
               className="photo-circle"
-              onClick={() => file.current.click()}
+              onClick={() =>
+                file.current.click()
+              }
             >
+
               {f.photo ? (
+
                 <img
                   src={f.photo}
                   alt="Your profile"
                 />
+
               ) : (
+
                 <User
                   size={64}
                   fill="#8b8fe0"
                   color="#8b8fe0"
                 />
+
               )}
 
               <span className="cam">
+
                 <Camera size={16} />
+
               </span>
+
             </div>
 
             <div className="photo-btns">
@@ -416,19 +811,29 @@ export default function ProfileSetupPage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => file.current.click()}
+                onClick={() =>
+                  file.current.click()
+                }
               >
+
                 <Upload size={17} />
+
                 Upload Photo
+
               </button>
 
               <button
                 type="button"
                 className="btn btn-outline"
-                onClick={() => file.current.click()}
+                onClick={() =>
+                  file.current.click()
+                }
               >
+
                 <Pencil size={16} />
+
                 Change Photo
+
               </button>
 
               <button
@@ -441,29 +846,47 @@ export default function ProfileSetupPage() {
                   })
                 }
               >
+
                 <Trash2 size={16} />
+
                 Remove Photo
+
               </button>
 
               <small>
                 JPG, PNG (Max 5MB)
               </small>
+
             </div>
+
           </div>
 
           {photoErr && (
+
             <p className="err">
               {photoErr}
             </p>
+
           )}
 
           <Err k="photo" />
 
+          {/* ==================================================
+              DISPLAY NAME
+          ================================================== */}
+
           <label>
-            Display Name <b className="req">*</b>
+
+            Display Name{' '}
+
+            <b className="req">
+              *
+            </b>
+
           </label>
 
           <div className="field">
+
             <User size={20} />
 
             <input
@@ -476,70 +899,102 @@ export default function ProfileSetupPage() {
                 })
               }
             />
+
           </div>
 
           <Err k="name" />
 
+          {/* ==================================================
+              GENDER
+          ================================================== */}
+
           <label>
-            Gender <b className="req">*</b>
+
+            Gender{' '}
+
+            <b className="req">
+              *
+            </b>
+
           </label>
 
           <div className="seg four">
-            {G.map(([g, I]) => (
-              <button
-                type="button"
-                key={g}
-                className={f.gender === g ? 'on' : ''}
-                onClick={() =>
-                  setF({
-                    ...f,
-                    gender: g
-                  })
-                }
-              >
-                <I size={17} />
-                {g}
-              </button>
-            ))}
+
+            {G.map(
+              ([g, I]) => (
+
+                <button
+                  type="button"
+                  key={g}
+                  className={
+                    f.gender === g
+                      ? 'on'
+                      : ''
+                  }
+                  onClick={() =>
+                    setF({
+                      ...f,
+                      gender: g
+                    })
+                  }
+                >
+
+                  <I size={17} />
+
+                  {g}
+
+                </button>
+
+              )
+            )}
+
           </div>
 
           <Err k="gender" />
 
+          {/* ==================================================
+              LOCATION
+          ================================================== */}
+
           <label>
-            Location <b className="req">*</b>
+
+            Location{' '}
+
+            <b className="req">
+              *
+            </b>
+
           </label>
 
           <div className="field">
+
             <MapPin size={20} />
 
             <input
               placeholder="Search for your location (e.g., city, area, or landmark)"
               value={q}
-              onChange={e =>
-                setQ(e.target.value)
-              }
-              onKeyDown={e => {
-                if (
-                  e.key === 'Enter' &&
-                  q.trim()
-                ) {
-                  e.preventDefault()
+              onChange={e => {
 
-                  setF({
-                    ...f,
-                    location: q.trim()
-                  })
+                const value = e.target.value
 
-                  setQ('')
-                }
+                setQ(value)
+
+                setF(prev => ({
+                  ...prev,
+                  location: value
+                }))
+
               }}
             />
+
           </div>
 
           {f.location && (
+
             <div className="loc-row">
 
               <span className="loc">
+
                 <MapPin
                   size={17}
                   fill="#6d28d9"
@@ -558,31 +1013,48 @@ export default function ProfileSetupPage() {
                   }
                   aria-label="Clear location"
                 >
+
                   <X size={15} />
+
                 </button>
+
               </span>
 
               <span className="approx">
+
                 <ShieldCheck size={15} />
+
                 Location is approximate
+
               </span>
 
             </div>
+
           )}
 
           <Err k="location" />
 
           <div className="info">
+
             <Info size={16} />
-            Your exact location will never be shown to other users.
-            It is used only for nearby-user discovery and distance calculations.
+
+            Your exact location will never be
+            shown to other users. It is used only
+            for nearby-user discovery and distance
+            calculations.
+
           </div>
+
+          {/* ==================================================
+              ABOUT ME
+          ================================================== */}
 
           <label>
             About Me
           </label>
 
           <div className="field area">
+
             <FileText size={19} />
 
             <textarea
@@ -596,66 +1068,110 @@ export default function ProfileSetupPage() {
                 })
               }
             />
+
           </div>
 
           <small className="count">
+
             {f.about.length}/200
+
           </small>
 
+          {/* ==================================================
+              INTERESTS
+          ================================================== */}
+
           <label>
-            Interests <small>Select a few interests (optional)</small>
+
+            Interests{' '}
+
+            <small>
+              Select a few interests (optional)
+            </small>
+
           </label>
 
           <div className="chips">
-            {INTERESTS.slice(0, 8).map((i, k) => (
-              <button
-                type="button"
-                key={i}
-                className={
-                  'chip-btn' +
-                  (f.interests.includes(i)
-                    ? ' on'
-                    : '')
-                }
-                onClick={() => tog(i)}
-              >
-                <Pill
-                  name={i}
-                  i={k}
-                />
-              </button>
-            ))}
+
+            {INTERESTS
+              .slice(0, 8)
+              .map(
+                (i, k) => (
+
+                  <button
+                    type="button"
+                    key={i}
+                    className={
+                      'chip-btn' +
+                      (
+                        f.interests.includes(i)
+                          ? ' on'
+                          : ''
+                      )
+                    }
+                    onClick={() =>
+                      tog(i)
+                    }
+                  >
+
+                    <Pill
+                      name={i}
+                      i={k}
+                    />
+
+                  </button>
+
+                )
+              )}
+
           </div>
+
+          {/* ==================================================
+              SUBMIT
+          ================================================== */}
 
           <button
             className="btn btn-primary btn-block btn-lg"
             type="submit"
           >
+
             <UserPlus size={19} />
+
             Create Profile
+
             <ArrowRight size={19} />
+
           </button>
 
         </form>
 
+        {/* ====================================================
+            RIGHT SIDE
+        ==================================================== */}
+
         <aside className="setup-side">
 
           <div className="setup-art">
+
             <img
               src="/reference/landing.jpg"
               alt="Two friends smiling"
             />
 
             <span className="script">
+
               Good
               <br />
               Vibes
               <br />
               Only
+
             </span>
+
           </div>
 
           {[
+
             [
               Users,
               'Real People',
@@ -663,6 +1179,7 @@ export default function ProfileSetupPage() {
               '#efe7ff',
               '#6d28d9'
             ],
+
             [
               MessageSquare,
               'Meaningful Connections',
@@ -670,6 +1187,7 @@ export default function ProfileSetupPage() {
               '#ffe4f6',
               '#e11fb4'
             ],
+
             [
               ShieldCheck,
               'Your Privacy Matters',
@@ -677,32 +1195,47 @@ export default function ProfileSetupPage() {
               '#e2f0ff',
               '#1673ff'
             ]
+
           ].map(
             ([I, t, d, bg, fg]) => (
+
               <div
                 className="bullet"
                 key={t}
               >
+
                 <span
                   style={{
                     background: bg,
                     color: fg
                   }}
                 >
+
                   <I size={22} />
+
                 </span>
 
                 <div>
-                  <b>{t}</b>
-                  <small>{d}</small>
+
+                  <b>
+                    {t}
+                  </b>
+
+                  <small>
+                    {d}
+                  </small>
+
                 </div>
+
               </div>
+
             )
           )}
 
         </aside>
 
       </div>
+
     </div>
   )
 }

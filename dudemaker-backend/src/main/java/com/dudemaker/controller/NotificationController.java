@@ -26,19 +26,19 @@ public class NotificationController {
         this.userRepository = userRepository;
     }
 
+    private User currentUser(Authentication authentication) {
+        return userRepository
+                .findByEmail(authentication.getName())
+                .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
     // Get all notifications
     @GetMapping
     public ResponseEntity<List<Notification>> getNotifications(
             Authentication authentication) {
 
-        User user = userRepository
-                .findByEmail(authentication.getName())
-                .orElseThrow(() ->
-                        new RuntimeException("User not found"));
-
         return ResponseEntity.ok(
-                notificationService.getUserNotifications(user)
-        );
+                notificationService.getUserNotifications(currentUser(authentication)));
     }
 
     // Get unread notifications
@@ -46,14 +46,16 @@ public class NotificationController {
     public ResponseEntity<List<Notification>> getUnreadNotifications(
             Authentication authentication) {
 
-        User user = userRepository
-                .findByEmail(authentication.getName())
-                .orElseThrow(() ->
-                        new RuntimeException("User not found"));
+        return ResponseEntity.ok(
+                notificationService.getUnreadNotifications(currentUser(authentication)));
+    }
+
+    // Unread count only (one COUNT query) - used by the bell badge
+    @GetMapping("/unread/count")
+    public ResponseEntity<Long> getUnreadCount(Authentication authentication) {
 
         return ResponseEntity.ok(
-                notificationService.getUnreadNotifications(user)
-        );
+                notificationService.countUnread(currentUser(authentication).getId()));
     }
 
     // Get pending notifications
@@ -61,17 +63,11 @@ public class NotificationController {
     public ResponseEntity<List<Notification>> getPendingNotifications(
             Authentication authentication) {
 
-        User user = userRepository
-                .findByEmail(authentication.getName())
-                .orElseThrow(() ->
-                        new RuntimeException("User not found"));
-
         return ResponseEntity.ok(
-                notificationService.getPendingNotifications(user)
-        );
+                notificationService.getPendingNotifications(currentUser(authentication)));
     }
 
-    // Mark one notification as read
+    // Mark one notification as read (owner only)
     @PutMapping("/{id}/read")
     public ResponseEntity<String> markAsRead(
             @PathVariable Long id,
@@ -79,69 +75,49 @@ public class NotificationController {
 
         Notification notification =
                 notificationService.getNotificationById(id)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Notification not found"
-                                ));
+                        .orElseThrow(() -> new RuntimeException("Notification not found"));
 
-        // Security check:
-        // Only the owner can mark their notification as read
-        User currentUser = userRepository
-                .findByEmail(authentication.getName())
-                .orElseThrow(() ->
-                        new RuntimeException("User not found"));
+        User me = currentUser(authentication);
 
-        if (!notification.getUser().getId()
-                .equals(currentUser.getId())) {
-
+        if (!notification.getUser().getId().equals(me.getId())) {
             return ResponseEntity.status(403)
                     .body("You cannot modify this notification");
         }
 
         notification.setRead(true);
-
         notificationService.saveNotification(notification);
 
-        return ResponseEntity.ok(
-                "Notification marked as read"
-        );
+        return ResponseEntity.ok("Notification marked as read");
     }
 
-    // Mark all notifications as read
+    // Mark all as read (one UPDATE query)
     @PutMapping("/read-all")
-    public ResponseEntity<String> markAllAsRead(
-            Authentication authentication) {
+    public ResponseEntity<String> markAllAsRead(Authentication authentication) {
 
-        User user = userRepository
-                .findByEmail(authentication.getName())
-                .orElseThrow(() ->
-                        new RuntimeException("User not found"));
+        notificationService.markAllAsRead(currentUser(authentication).getId());
 
-        List<Notification> notifications =
-                notificationService.getUserNotifications(user);
-
-        for (Notification notification : notifications) {
-
-            if (!notification.getRead()) {
-                notification.setRead(true);
-                notificationService.saveNotification(notification);
-            }
-        }
-
-        return ResponseEntity.ok(
-                "All notifications marked as read"
-        );
+        return ResponseEntity.ok("All notifications marked as read");
     }
 
-    // Delete notification
+    // Delete notification (owner only)
     @DeleteMapping("/{id}")
     public ResponseEntity<String> deleteNotification(
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        Notification notification =
+                notificationService.getNotificationById(id)
+                        .orElseThrow(() -> new RuntimeException("Notification not found"));
+
+        User me = currentUser(authentication);
+
+        if (!notification.getUser().getId().equals(me.getId())) {
+            return ResponseEntity.status(403)
+                    .body("You cannot delete this notification");
+        }
 
         notificationService.deleteNotification(id);
 
-        return ResponseEntity.ok(
-                "Notification deleted successfully"
-        );
+        return ResponseEntity.ok("Notification deleted successfully");
     }
 }

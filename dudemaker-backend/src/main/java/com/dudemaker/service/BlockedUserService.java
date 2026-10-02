@@ -1,5 +1,5 @@
 package com.dudemaker.service;
-
+import org.springframework.transaction.annotation.Transactional;
 import com.dudemaker.entity.BlockedUser;
 import com.dudemaker.entity.User;
 import com.dudemaker.repository.BlockedUserRepository;
@@ -37,7 +37,15 @@ public class BlockedUserService {
         return blockedUserRepository.findAll();
     }
 
-    public void unblockUser(Long id) {
-        blockedUserRepository.deleteById(id);
+    @Transactional
+    public int unblockUser(
+            Long blockerId,
+            Long blockedId) {
+
+        return blockedUserRepository
+                .deleteByBlockerIdAndBlockedId(
+                        blockerId,
+                        blockedId
+                );
     }
 }

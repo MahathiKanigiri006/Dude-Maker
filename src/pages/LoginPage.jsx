@@ -75,21 +75,26 @@ export default function LoginPage() {
       let data = {}
 
       if (responseText) {
+
         try {
           data = JSON.parse(responseText)
         } catch {
           throw new Error('Invalid response from server.')
         }
+
       }
 
       if (!response.ok) {
+
         throw new Error(
           data.message ||
           'Email or password is incorrect.'
         )
+
       }
 
       console.log('LOGIN RESPONSE:', data)
+
 
       // =========================
       // SAVE AUTH DATA
@@ -116,18 +121,21 @@ export default function LoginPage() {
         token: data.token
       })
 
+
       // =========================
-      // IMPORTANT:
       // REMOVE OLD USER DATA
       // =========================
 
       localStorage.removeItem('dm_me')
 
+
       // =========================
-      // GET CURRENT USER PROFILE
+      // CHECK CURRENT USER PROFILE
       // =========================
 
       try {
+        console.log('PROFILE CHECK TOKEN:', data.token)
+console.log('PROFILE CHECK USER ID:', data.userId)
 
         const profileResponse = await fetch(
           `${API_BASE_URL}/profiles/${data.userId}`,
@@ -146,19 +154,28 @@ export default function LoginPage() {
         let profileData = {}
 
         if (profileText) {
+
           try {
             profileData = JSON.parse(profileText)
           } catch {
             profileData = {}
           }
+
         }
+
+
+        // ==========================================
+        // PROFILE EXISTS
+        // ==========================================
 
         if (profileResponse.ok) {
 
           let interests = []
 
           if (profileData.interests) {
+
             try {
+
               interests =
                 JSON.parse(profileData.interests)
 
@@ -167,12 +184,20 @@ export default function LoginPage() {
               }
 
             } catch {
+
               interests = []
+
             }
+
           }
 
-          // Save THIS user's profile
+
+          // =========================
+          // SAVE PROFILE LOCALLY
+          // =========================
+
           setMe({
+
             ...DEFAULT_ME,
 
             id: data.userId,
@@ -205,14 +230,34 @@ export default function LoginPage() {
 
             photo:
               profileData.profileImageUrl || ''
+
           })
 
-        } else {
 
-          // Profile doesn't exist yet.
-          // Keep clean data for this user.
+          // =========================
+          // PROFILE EXISTS
+          // → HOME
+          // =========================
+
+          nav('/home')
+
+          return
+        }
+
+
+        // ==========================================
+        // PROFILE DOES NOT EXIST
+        // ==========================================
+
+        if (profileResponse.status === 404) {
+
+          console.log(
+            'No profile found. Redirecting to profile setup.'
+          )
+
 
           setMe({
+
             ...DEFAULT_ME,
 
             id: data.userId,
@@ -228,8 +273,29 @@ export default function LoginPage() {
                   /^./,
                   c => c.toUpperCase()
                 )
+
           })
+
+
+          // =========================
+          // NO PROFILE
+          // → PROFILE SETUP
+          // =========================
+
+          nav('/profile-setup')
+
+          return
         }
+
+
+        // ==========================================
+        // OTHER PROFILE SERVER ERROR
+        // ==========================================
+
+        throw new Error(
+          profileData.message ||
+          `Unable to check profile (${profileResponse.status})`
+        )
 
       } catch (profileError) {
 
@@ -238,33 +304,19 @@ export default function LoginPage() {
           profileError
         )
 
-        // Still create clean user data
-        setMe({
-          ...DEFAULT_ME,
+        setErr(
+          profileError.message ||
+          'Unable to check your profile.'
+        )
 
-          id: data.userId,
-
-          userId: data.userId,
-
-          email: data.email,
-
-          name:
-            data.email
-              .split('@')[0]
-              .replace(
-                /^./,
-                c => c.toUpperCase()
-              )
-        })
+        return
       }
 
-      // =========================
-      // GO TO HOME
-      // =========================
-
-      nav('/home')
-
     } catch (error) {
+
+      // =========================
+      // LOGIN ERROR
+      // =========================
 
       console.error(
         'Login error:',
@@ -273,17 +325,24 @@ export default function LoginPage() {
 
       setErr(
         error.message ||
-        'Unable to connect to the server.'
+        'Unable to login. Please try again.'
       )
 
     } finally {
 
+      // =========================
+      // STOP LOADING
+      // =========================
+
       setLoading(false)
 
     }
+
   }
 
+
   return (
+
     <div className="auth">
 
       <Waves />
@@ -291,24 +350,30 @@ export default function LoginPage() {
       <div className="auth-left">
 
         <Link to="/">
+
           <img
             className="lp-logo"
             src="/reference/logo.jpg"
             alt="DudeMaker"
           />
+
         </Link>
+
 
         <h1>
           Real People<br />
+
           <span className="grad">
             Real Connections
           </span>
         </h1>
 
+
         <p className="lead">
           Meet new people, make friends,
           share moments and be yourself.
         </p>
+
 
         {[
           [
@@ -318,6 +383,7 @@ export default function LoginPage() {
             '#efe7ff',
             '#6d28d9'
           ],
+
           [
             MessageSquare,
             'Chat Anytime',
@@ -325,6 +391,7 @@ export default function LoginPage() {
             '#ffe4f6',
             '#e11fb4'
           ],
+
           [
             ShieldCheck,
             'Your Privacy Matters',
@@ -332,6 +399,7 @@ export default function LoginPage() {
             '#e2f0ff',
             '#1673ff'
           ]
+
         ].map(([I, t, d, bg, fg]) => (
 
           <div
@@ -345,12 +413,18 @@ export default function LoginPage() {
                 color: fg
               }}
             >
+
               <I size={24} />
+
             </span>
 
+
             <div>
+
               <b>{t}</b>
+
               <small>{d}</small>
+
             </div>
 
           </div>
@@ -359,6 +433,7 @@ export default function LoginPage() {
 
       </div>
 
+
       <form
         className="auth-card card"
         onSubmit={submit}
@@ -366,18 +441,25 @@ export default function LoginPage() {
       >
 
         <h2>
-          Welcome <span className="grad">
+
+          Welcome{' '}
+
+          <span className="grad">
             Back!
           </span>
+
         </h2>
+
 
         <p className="sub">
           Connect with your people and continue your journey.
         </p>
 
+
         <label>
           Email Address
         </label>
+
 
         <div className="field">
 
@@ -397,9 +479,11 @@ export default function LoginPage() {
 
         </div>
 
+
         <label>
           Password
         </label>
+
 
         <div className="field">
 
@@ -417,6 +501,7 @@ export default function LoginPage() {
             }
           />
 
+
           <button
             type="button"
             onClick={() =>
@@ -424,13 +509,16 @@ export default function LoginPage() {
             }
             aria-label="Toggle password"
           >
+
             {show
               ? <EyeOff size={20} />
               : <Eye size={20} />
             }
+
           </button>
 
         </div>
+
 
         <div className="row-between">
 
@@ -451,36 +539,47 @@ export default function LoginPage() {
 
           </label>
 
+
           <a
             className="link"
             href="#"
             onClick={e => {
+
               e.preventDefault()
 
               setErr(
                 'Password reset is not available in the demo.'
               )
+
             }}
           >
+
             Forgot Password?
+
           </a>
 
         </div>
 
+
         {err && (
+
           <p className="err">
             {err}
           </p>
+
         )}
+
 
         <button
           className="btn btn-primary btn-block btn-lg"
           type="submit"
           disabled={loading}
         >
+
           {loading
             ? 'Logging in...'
-            : 'Login'}
+            : 'Login'
+          }
 
           {!loading && (
             <ArrowRight size={19} />
@@ -488,22 +587,30 @@ export default function LoginPage() {
 
         </button>
 
+
         <div className="or">
           <span>OR</span>
         </div>
+
 
         <button
           type="button"
           className="btn btn-outline btn-block btn-lg gbtn"
           onClick={() => {
+
             setErr(
               'Google login is not connected to the backend yet.'
             )
+
           }}
         >
+
           <Google />
+
           Continue with Google
+
         </button>
+
 
         <p className="switch">
 
@@ -521,5 +628,7 @@ export default function LoginPage() {
       </form>
 
     </div>
+
   )
+
 }
