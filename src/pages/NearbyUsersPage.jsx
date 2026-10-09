@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   MapPin,
   Car,
   Footprints,
-  ArrowRight,
-  MoreVertical,
-  SlidersHorizontal
+    ArrowRight,
+  SlidersHorizontal,
+  User,
+  MessageCircle,
+  Ban
+
 } from 'lucide-react'
 
 import { useLS, SEED_BLOCKED } from '../data'
 import Avatar from '../components/Avatar'
 import { Pill } from '../components/Bits'
 import API_BASE_URL from '../api/api'
+import { popup, ActionMenu } from '../components/Popup'
+import usePresence from '../components/usePresence'
 
 export default function NearbyUsersPage() {
   const [sp] = useSearchParams()
@@ -23,10 +28,67 @@ export default function NearbyUsersPage() {
 
   const [radius, setRadius] = useState(10)
   const [users, setUsers] = useState([])
+  const onlineMap = usePresence(users.map(u => u.userId))
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const [blocked] = useLS('dm_blocked', SEED_BLOCKED)
+  const [blocked, setBlocked] = useLS('dm_blocked', SEED_BLOCKED)
+
+  const nav = useNavigate()
+
+  // Block a user from the card menu (same existing API used on the profile page)
+  const blockFromCard = async u => {
+    const confirmed = await popup.confirm({
+      title: `Block ${u.displayName}?`,
+      message: 'They will no longer appear here and cannot message you. You can unblock them any time from Blocked Users.',
+      confirmText: 'Block',
+      tone: 'danger'
+    })
+
+    if (!confirmed) return
+
+    try {
+      const token = localStorage.getItem('dm_token')
+
+      const response = await fetch(
+        `${API_BASE_URL}/blocks/${u.userId}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error(
+          (await response.text()) || 'Failed to block user'
+        )
+      }
+
+      setBlocked(previous => [
+        {
+          id: String(u.userId),
+          name: u.displayName || 'User',
+          area: u.locationText || '',
+          age: u.age || '',
+          when: 'Blocked just now',
+          reason: 'Blocked by you'
+        },
+        ...previous.filter(
+          item => String(item.id) !== String(u.userId)
+        )
+      ])
+
+      popup.toast(`${u.displayName} has been blocked.`, 'success')
+    } catch (err) {
+      popup.alert({
+        title: 'Could not block user',
+        message: err.message || 'Something went wrong',
+        tone: 'danger'
+      })
+    }
+  }
 
   // Get nearby users from Spring Boot
   useEffect(() => {
@@ -298,7 +360,7 @@ export default function NearbyUsersPage() {
                       photo: u.profileImageUrl
                     }}
                     size={104}
-                    online
+                    online={!!onlineMap[u.userId]}
                   />
 
                   <div>
@@ -311,13 +373,17 @@ export default function NearbyUsersPage() {
 
                 </Link>
 
-                <Link
-                  to={'/user/' + u.userId}
+                <ActionMenu
                   className="dots"
-                  aria-label="Open profile"
-                >
-                  <MoreVertical size={18} />
-                </Link>
+                  label={`More options for ${u.displayName}`}
+                  color="#3b3fc0"
+                  items={[
+                    { label: 'View Profile', icon: <User size={16} />, onClick: () => nav('/user/' + u.userId) },
+                    { label: 'Send Message', icon: <MessageCircle size={16} />, onClick: () => nav('/messages/' + u.userId) },
+                    { label: 'View Distance', icon: <MapPin size={16} />, onClick: () => nav('/distance/' + u.userId) },
+                    { label: 'Block User', icon: <Ban size={16} />, onClick: () => blockFromCard(u), danger: true }
+                  ]}
+                />
 
                 <div className="pills">
 

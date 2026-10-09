@@ -12,6 +12,8 @@ import {
 
 import Avatar from '../components/Avatar'
 import API_BASE_URL from '../api/api'
+import { popup } from '../components/Popup'
+import usePresence from '../components/usePresence'
 
 export default function HomePage() {
 
@@ -19,6 +21,7 @@ export default function HomePage() {
   const [applied, setApplied] = useState(5)
 
   const [users, setUsers] = useState([])
+  const onlineMap = usePresence(users.map(u => u.userId))
   const [liked, setLiked] = useState([])
 
   const [loading, setLoading] = useState(false)
@@ -125,7 +128,15 @@ export default function HomePage() {
   // LIKE
   // ==========================================================
 
-  const toggleLike = (userId) => {
+  const toggleLike = (userId, name = 'this person') => {
+
+    popup.toast(
+      liked.includes(userId)
+        ? `Removed your like for ${name}.`
+        : `You liked ${name}.`,
+      liked.includes(userId) ? 'info' : 'success'
+    )
+
 
     setLiked(prev =>
       prev.includes(userId)
@@ -397,9 +408,9 @@ export default function HomePage() {
                   key={userId}
                 >
 
-                  {/* Online indicator */}
+                  {/* Online indicator (only when really online) */}
 
-                  <i className="dot on-corner" />
+                  {onlineMap[userId] && <i className="dot on-corner" />}
 
 
                   {/* Profile */}
@@ -417,7 +428,7 @@ export default function HomePage() {
                           user.profileImageUrl || ''
                       }}
                       size={64}
-                      online
+                      online={!!onlineMap[userId]}
                     />
 
                     <div>
@@ -477,7 +488,7 @@ export default function HomePage() {
 
                     <button
                       onClick={() =>
-                        toggleLike(userId)
+                        toggleLike(userId, name)
                       }
                       aria-label={`Like ${name}`}
                       className="round pink"
@@ -626,8 +637,21 @@ export default function HomePage() {
                   applied + 5
                 )
 
+              if (next === applied) {
+                popup.toast(
+                  'Quick increase stops at 20 km. Use the distance dropdown to search farther.',
+                  'info'
+                )
+                return
+              }
+
               setRadius(next)
               setApplied(next)
+
+              popup.toast(
+                `Searching within ${next} km.`,
+                'info'
+              )
 
             }}
           >
