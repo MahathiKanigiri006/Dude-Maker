@@ -38,9 +38,6 @@ public class NotificationService {
         return notificationRepository.findByUserAndReadFalse(user);
     }
 
-    public List<Notification> getPendingNotifications(User user) {
-        return notificationRepository.findByUserAndPendingTrue(user);
-    }
 
     public List<Notification> getAllNotifications() {
         return notificationRepository.findAll();

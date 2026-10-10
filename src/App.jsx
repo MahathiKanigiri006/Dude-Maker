@@ -1,6 +1,10 @@
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom'
 import { useLS } from './data'
+
 import AppLayout from './components/AppLayout'
+import PresenceConnector from './components/PresenceConnector'
+import Popup from './components/Popup'
+
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import RegistrationPage from './pages/RegistrationPage'
@@ -14,9 +18,8 @@ import MessagesPage from './pages/MessagesPage'
 import BlockedUsersPage from './pages/BlockedUsersPage'
 import NotificationsPage from './pages/NotificationsPage'
 import SettingsPage from './pages/SettingsPage'
-import PresenceConnector from './components/PresenceConnector'
 
-/* One persistent layout for every authenticated page: the sidebar never remounts while content changes. */
+/* Persistent layout for authenticated pages */
 function AuthLayout() {
   const [auth] = useLS('dm_auth', null)
 
@@ -27,6 +30,7 @@ function AuthLayout() {
   return (
     <AppLayout>
       <PresenceConnector />
+      <Popup />
       <Outlet />
     </AppLayout>
   )
@@ -35,7 +39,6 @@ function AuthLayout() {
 export default function App() {
   return (
     <Routes>
-
       {/* Public pages */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
@@ -43,7 +46,6 @@ export default function App() {
 
       {/* Protected pages */}
       <Route element={<AuthLayout />}>
-
         <Route
           path="/profile-setup"
           element={<ProfileSetupPage />}
@@ -103,7 +105,6 @@ export default function App() {
           path="/settings"
           element={<SettingsPage />}
         />
-
       </Route>
 
       {/* Unknown route */}
@@ -111,7 +112,6 @@ export default function App() {
         path="*"
         element={<Navigate to="/" replace />}
       />
-
     </Routes>
   )
 }

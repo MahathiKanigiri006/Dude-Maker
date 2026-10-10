@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import EmojiPicker from 'emoji-picker-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
-
 import {
   ArrowLeft,
-  MoreVertical,
-  Paperclip,
+  MessageSquare,
   Smile,
   Send,
-  MessageSquare
+  MoreVertical,
+  UserRound,
+  Ban,
+  Trash2,
+  X
 } from 'lucide-react'
 
+import { popup } from '../components/Popup'
 import { userById } from '../data'
 import Avatar from '../components/Avatar'
 import API_BASE_URL from '../api/api'
 
-// NEW: "last seen 5 min ago" / "last seen today at 3:45 PM" ...
+// Format last-seen time.
 function formatLastSeen(ms) {
-
   if (!ms) return 'Offline'
 
   const then = new Date(ms)
@@ -32,73 +35,128 @@ function formatLastSeen(ms) {
     minute: '2-digit'
   })
 
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const startOfYesterday = new Date(startOfToday - 86400000)
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  )
 
-  if (then >= startOfToday) return `last seen today at ${time}`
-  if (then >= startOfYesterday) return `last seen yesterday at ${time}`
+  const startOfYesterday = new Date(
+    startOfToday - 86400000
+  )
+
+  if (then >= startOfToday) {
+    return `last seen today at ${time}`
+  }
+
+  if (then >= startOfYesterday) {
+    return `last seen yesterday at ${time}`
+  }
 
   return `last seen ${then.toLocaleDateString()}`
 }
 
 export default function ChatPage({ id }) {
+  const navigate = useNavigate()
 
   const [u, setU] = useState(null)
   const [msgs, setMsgs] = useState([])
   const [text, setText] = useState('')
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const [loading, setLoading] = useState(true)
 
-  // NEW: replaces the old `online` boolean
   const [presence, setPresence] = useState({
     online: false,
     lastSeen: null,
     visible: false
   })
-  const [partnerTyping, setPartnerTyping] = useState(false)   // NEW
+
+  const [partnerTyping, setPartnerTyping] = useState(false)
+
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [isBlocked, setIsBlocked] = useState(false)
+  const [blockLoading, setBlockLoading] = useState(false)
 
   const stompRef = useRef(null)
   const connectedRef = useRef(false)
-  const body = useRef()
+  const body = useRef(null)
+  const menuRef = useRef(null)
 
-  // NEW: typing timers
   const lastTypingSent = useRef(0)
   const typingStopTimer = useRef(null)
   const partnerTypingTimer = useRef(null)
 
-  const currentUserId =
-    Number(localStorage.getItem('dm_user_id'))
+  const currentUserId = Number(
+    localStorage.getItem('dm_user_id')
+  )
 
-  // ==========================================================
-  // Get chat user + conversation
-  // ==========================================================
+  const partnerId = Number(id)
+
+  // Close the menu on outside click or Escape.
   useEffect(() => {
-
-    if (!id) {
-      setLoading(false)
-      return
+    const handleOutsideClick = event => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(event.target)
+      ) {
+        setMenuOpen(false)
+      }
     }
 
-    const loadChat = async () => {
+    const handleEscape = event => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        setShowEmojiPicker(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideClick)
+    document.addEventListener('keydown', handleEscape)
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [])
+
+  // Load the chat partner and conversation.
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadChat() {
+      if (!id) {
+        setLoading(false)
+        return
+      }
+
+      setLoading(true)
+      setU(null)
+      setMsgs([])
 
       try {
-
         const token = localStorage.getItem('dm_token')
 
         if (!token) {
           throw new Error('Please login again.')
         }
 
-        // 1. Get MINIMAL user information for chat
+        // Get the other user's basic information.
         const profileResponse = await fetch(
           `${API_BASE_URL}/messages/user/${id}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
         )
 
         const profileText = await profileResponse.text()
         let profileData = null
 
         try {
-          profileData = profileText ? JSON.parse(profileText) : null
+          profileData = profileText
+            ? JSON.parse(profileText)
+            : null
         } catch {
           profileData = null
         }
@@ -111,6 +169,8 @@ export default function ChatPage({ id }) {
             'Unable to load chat user'
           )
         }
+
+        if (cancelled) return
 
         setU({
           id: profileData.userId,
@@ -126,17 +186,23 @@ export default function ChatPage({ id }) {
           photo: profileData.profileImageUrl || ''
         })
 
-        // 2. Get conversation
+        // Load conversation messages.
         const messageResponse = await fetch(
           `${API_BASE_URL}/messages/${id}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
         )
 
         const messageText = await messageResponse.text()
         let messageData = []
 
         try {
-          messageData = messageText ? JSON.parse(messageText) : []
+          messageData = messageText
+            ? JSON.parse(messageText)
+            : []
         } catch {
           messageData = []
         }
@@ -150,151 +216,260 @@ export default function ChatPage({ id }) {
           )
         }
 
-        setMsgs(Array.isArray(messageData) ? messageData : [])
+        if (cancelled) return
 
-        // 3. Mark received messages as read
-        await fetch(
+        setMsgs(
+          Array.isArray(messageData) ? messageData : []
+        )
+
+        // Mark received messages as read.
+        const markReadResponse = await fetch(
           `${API_BASE_URL}/messages/${id}/read`,
           {
             method: 'PUT',
-            headers: { Authorization: `Bearer ${token}` }
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
           }
         )
 
+        if (markReadResponse.ok && !cancelled) {
+          window.dispatchEvent(new Event('messagesUpdated'))
+        }
       } catch (error) {
-
         console.error('Chat loading error:', error)
 
-        const oldUser = userById(id)
-        if (oldUser) {
-          setU(oldUser)
+        if (!cancelled) {
+          const oldUser = userById(id)
+
+          if (oldUser) {
+            setU(oldUser)
+          }
+
+          setMsgs([])
+          popup.toast(
+            error.message || 'Unable to load conversation.',
+            'error'
+          )
         }
-
-        setMsgs([])
-
       } finally {
-
-        setLoading(false)
-
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
 
     loadChat()
 
+    return () => {
+      cancelled = true
+    }
   }, [id])
 
-
-  // ==========================================================
-  // WebSocket connection (chat + presence + typing)
-  // ==========================================================
+  // Check the current block status using the existing backend.
   useEffect(() => {
+    let cancelled = false
 
+    async function checkBlockStatus() {
+      if (!id) return
+
+      const token = localStorage.getItem('dm_token')
+
+      if (!token) return
+
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/blocks/${id}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        if (!response.ok) return
+
+        const data = await response.json()
+
+        if (!cancelled) {
+          setIsBlocked(Boolean(data))
+        }
+      } catch (error) {
+        console.error('Block status error:', error)
+      }
+    }
+
+    checkBlockStatus()
+
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  // WebSocket: messages, presence, read receipts and typing.
+  useEffect(() => {
     if (!id) return
 
     const token = localStorage.getItem('dm_token')
+
     if (!token) return
 
-    // reset per-chat state when switching chats
-    setPresence({ online: false, lastSeen: null, visible: false })
+    setPresence({
+      online: false,
+      lastSeen: null,
+      visible: false
+    })
+
     setPartnerTyping(false)
 
     const myId = Number(localStorage.getItem('dm_user_id'))
-    const partnerId = Number(id)
+    const otherId = Number(id)
 
-    // http://localhost:8080/api  ->  ws://localhost:8080/ws
     const base = API_BASE_URL.replace(/\/api\/?$/, '')
     const wsUrl = base.replace(/^http/, 'ws') + '/ws'
 
     const client = new Client({
       brokerURL: wsUrl,
-      connectHeaders: { Authorization: `Bearer ${token}` },
+      connectHeaders: {
+        Authorization: `Bearer ${token}`
+      },
       reconnectDelay: 3000,
 
       onConnect: () => {
-
         connectedRef.current = true
 
-        // Incoming + echoed messages
+        // Incoming and echoed messages.
         client.subscribe('/user/queue/messages', frame => {
+          try {
+            const m = JSON.parse(frame.body)
 
-          const m = JSON.parse(frame.body)
-          const senderId = Number(m.sender?.id)
-          const receiverId = Number(m.receiver?.id)
+            const senderId = Number(m.sender?.id)
+            const receiverId = Number(m.receiver?.id)
 
-          const inThisChat =
-            (senderId === partnerId && receiverId === myId) ||
-            (senderId === myId && receiverId === partnerId)
+            const inThisChat =
+              (senderId === otherId && receiverId === myId) ||
+              (senderId === myId && receiverId === otherId)
 
-          if (!inThisChat) return
+            if (!inThisChat) return
 
-          setMsgs(prev =>
-            prev.some(x => x.id === m.id) ? prev : [...prev, m]
-          )
+            setMsgs(previous =>
+              previous.some(message => message.id === m.id)
+                ? previous
+                : [...previous, m]
+            )
 
-          if (senderId === partnerId) {
+            if (senderId === otherId) {
+              setPartnerTyping(false)
 
-            // NEW: a message arrived, so they are no longer typing
-            setPartnerTyping(false)
-
-            client.publish({
-              destination: '/app/chat.read',
-              body: JSON.stringify({ otherUserId: partnerId })
-            })
+              client.publish({
+                destination: '/app/chat.read',
+                body: JSON.stringify({
+                  otherUserId: otherId
+                })
+              })
+            }
+          } catch (error) {
+            console.error('Incoming message error:', error)
           }
         })
 
-        // Partner read my messages -> ticks turn blue
+        // Read receipts.
         client.subscribe('/user/queue/read', frame => {
-          const { readerId } = JSON.parse(frame.body)
-          if (Number(readerId) === partnerId) {
-            setMsgs(prev => prev.map(x => ({ ...x, read: true })))
+          try {
+            const { readerId } = JSON.parse(frame.body)
+
+            if (Number(readerId) === otherId) {
+              setMsgs(previous =>
+                previous.map(message => ({
+                  ...message,
+                  read: true
+                }))
+              )
+            }
+          } catch (error) {
+            console.error('Read receipt error:', error)
           }
         })
 
-        // Errors (e.g. blocked user)
+        // Backend message errors use the shared popup.
         client.subscribe('/user/queue/errors', frame => {
-          alert(frame.body || 'Cannot send message.')
+          popup.toast(
+            frame.body || 'Cannot send message.',
+            'error'
+          )
         })
 
-        // CHANGED: presence (answer to check + live changes), same queue
+        // Presence updates.
         client.subscribe('/user/queue/presence', frame => {
-          const p = JSON.parse(frame.body)
-          if (Number(p.userId) === partnerId) {
+          try {
+            const p = JSON.parse(frame.body)
+
+            if (Number(p.userId) !== otherId) return
+
             setPresence({
-              online: !!p.online,
+              online: Boolean(p.online),
               lastSeen: p.lastSeen || null,
               visible: p.visible !== false
             })
-            if (!p.online) setPartnerTyping(false)
+
+            if (!p.online) {
+              setPartnerTyping(false)
+            }
+          } catch (error) {
+            console.error('Presence update error:', error)
           }
         })
 
-        // NEW: typing indicator
+        // Typing indicator.
         client.subscribe('/user/queue/typing', frame => {
-          const p = JSON.parse(frame.body)
-          if (Number(p.userId) !== partnerId) return
+          try {
+            const p = JSON.parse(frame.body)
 
-          setPartnerTyping(!!p.typing)
+            if (Number(p.userId) !== otherId) return
 
-          clearTimeout(partnerTypingTimer.current)
-          if (p.typing) {
-            // safety: hide it if the "stopped typing" event never arrives
-            partnerTypingTimer.current = setTimeout(
-              () => setPartnerTyping(false),
-              4000
-            )
+            setPartnerTyping(Boolean(p.typing))
+
+            clearTimeout(partnerTypingTimer.current)
+
+            if (p.typing) {
+              partnerTypingTimer.current = setTimeout(
+                () => setPartnerTyping(false),
+                4000
+              )
+            }
+          } catch (error) {
+            console.error('Typing update error:', error)
           }
         })
 
-        // Ask for the current status
+        // Request the current presence status.
         client.publish({
           destination: '/app/presence.check',
-          body: JSON.stringify({ otherUserId: partnerId })
+          body: JSON.stringify({
+            otherUserId: otherId
+          })
         })
       },
 
       onWebSocketClose: () => {
         connectedRef.current = false
+
+        setPresence({
+          online: false,
+          lastSeen: null,
+          visible: false
+        })
+      },
+
+      onConnectFailure: () => {
+        connectedRef.current = false
+      },
+
+      onStompError: frame => {
+        console.error(
+          'Chat WebSocket error:',
+          frame.headers?.message
+        )
       }
     })
 
@@ -303,113 +478,94 @@ export default function ChatPage({ id }) {
 
     return () => {
       connectedRef.current = false
+
       clearTimeout(typingStopTimer.current)
       clearTimeout(partnerTypingTimer.current)
+
       lastTypingSent.current = 0
+
       client.deactivate()
     }
-
   }, [id])
 
-
-  // ==========================================================
-  // Scroll to bottom
-  // ==========================================================
+  // Keep the latest message visible.
   useEffect(() => {
     if (body.current) {
       body.current.scrollTop = body.current.scrollHeight
     }
   }, [msgs])
 
-
-  // ==========================================================
-  // Loading
-  // ==========================================================
-  if (loading) {
-    return (
-      <div className="chat-empty">
-        <MessageSquare size={40} color="#8b8fe0" />
-        <b>Loading conversation...</b>
-      </div>
-    )
-  }
-
-
-  // ==========================================================
-  // User could not be loaded
-  // ==========================================================
-  if (!u) {
-    return (
-      <div className="chat-empty">
-        <MessageSquare size={40} color="#8b8fe0" />
-        <b>Unable to load this user</b>
-        <small>Please try again.</small>
-      </div>
-    )
-  }
-
-
-  // ==========================================================
-  // NEW: typing events (sent while I type)
-  // ==========================================================
+  // Send typing status.
   const sendTyping = typing => {
-    if (connectedRef.current && stompRef.current) {
+    if (
+      connectedRef.current &&
+      stompRef.current
+    ) {
       stompRef.current.publish({
         destination: '/app/typing',
-        body: JSON.stringify({ otherUserId: Number(id), typing })
+        body: JSON.stringify({
+          otherUserId: Number(id),
+          typing
+        })
       })
     }
   }
 
-  const handleInput = e => {
-
-    const value = e.target.value
+  // Handle message input and typing updates.
+  const handleInput = event => {
+    const value = event.target.value
     setText(value)
 
-    // Input emptied -> stop typing right away
     if (!value.trim()) {
       clearTimeout(typingStopTimer.current)
+
       if (lastTypingSent.current) {
         sendTyping(false)
         lastTypingSent.current = 0
       }
+
       return
     }
 
-    // Send "typing" at most once every 2 seconds
     const now = Date.now()
+
     if (now - lastTypingSent.current > 2000) {
       sendTyping(true)
       lastTypingSent.current = now
     }
 
-    // No keystroke for 2.5 s -> stopped typing
     clearTimeout(typingStopTimer.current)
+
     typingStopTimer.current = setTimeout(() => {
       sendTyping(false)
       lastTypingSent.current = 0
     }, 2500)
   }
 
-
-  // ==========================================================
-  // Send message (WebSocket first, REST as fallback)
-  // ==========================================================
-  const send = async e => {
-
-    e.preventDefault()
+  // Send a message.
+  const send = async event => {
+    event.preventDefault()
 
     const messageText = text.trim()
+
     if (!messageText) return
 
-    // NEW: sending ends the typing state
+    if (isBlocked) {
+      popup.toast(
+        'Messaging is not allowed because one user has blocked the other.',
+        'error'
+      )
+      return
+    }
+
     clearTimeout(typingStopTimer.current)
+
     if (lastTypingSent.current) {
       sendTyping(false)
       lastTypingSent.current = 0
     }
 
-    // Send through WebSocket when connected
+    // Prefer WebSocket.
     if (connectedRef.current && stompRef.current) {
       stompRef.current.publish({
         destination: '/app/chat.send',
@@ -418,17 +574,17 @@ export default function ChatPage({ id }) {
           content: messageText
         })
       })
+
       setText('')
       return
     }
 
-    // Fallback: original REST code
+    // REST fallback.
     try {
-
       const token = localStorage.getItem('dm_token')
 
       if (!token) {
-        alert('Please login again.')
+        popup.toast('Please login again.', 'error')
         return
       }
 
@@ -448,49 +604,176 @@ export default function ChatPage({ id }) {
       let data = null
 
       try {
-        data = responseText ? JSON.parse(responseText) : null
+        data = responseText
+          ? JSON.parse(responseText)
+          : null
       } catch {
         data = null
       }
 
       if (!response.ok) {
         throw new Error(
-          'Cannot send message. One of you has blocked the other.'
+          data?.message ||
+          data?.error ||
+          responseText ||
+          'Cannot send message.'
         )
       }
 
-      setMsgs(prev =>
-        data && prev.some(x => x.id === data.id) ? prev : [...prev, data]
-      )
+      if (data) {
+        setMsgs(previous =>
+          previous.some(message => message.id === data.id)
+            ? previous
+            : [...previous, data]
+        )
+      }
 
       setText('')
-
     } catch (error) {
-
       console.error('Send message error:', error)
 
-      alert(
+      popup.toast(
         error.message ||
-        'Cannot send message. One of you has blocked the other.'
+          'Cannot send message. One of you may have blocked the other.',
+        'error'
       )
     }
   }
 
+  // Add the selected emoji to the input.
+  const handleEmojiClick = emojiData => {
+    setText(previous => previous + emojiData.emoji)
+    setShowEmojiPicker(false)
+  }
 
-  // NEW: header status text
-  const statusText =
-    !presence.visible ? '' :
-    partnerTyping ? 'typing...' :
-    presence.online ? 'Online' :
-    formatLastSeen(presence.lastSeen)
+  // Block/unblock menu action.
+  const handleBlockToggle = async () => {
+    if (!id || !localStorage.getItem('dm_token') || blockLoading) {
+      return
+    }
 
+    const currentlyBlocked = isBlocked
+
+    const confirmed = await popup.confirm({
+      title: currentlyBlocked
+        ? 'Unblock this user?'
+        : 'Block this user?',
+      message: currentlyBlocked
+        ? `Are you sure you want to unblock ${u?.name || 'this user'}?`
+        : `Are you sure you want to block ${u?.name || 'this user'}? You will no longer be able to message each other.`,
+      confirmText: currentlyBlocked
+        ? 'Unblock User'
+        : 'Block User',
+      cancelText: 'Cancel',
+      type: 'danger'
+    })
+
+    if (!confirmed) return
+
+    setBlockLoading(true)
+
+    try {
+      const token = localStorage.getItem('dm_token')
+
+      const response = await fetch(
+        `${API_BASE_URL}/blocks/${id}`,
+        {
+          method: currentlyBlocked ? 'DELETE' : 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(
+          errorText ||
+          `Failed to ${currentlyBlocked ? 'unblock' : 'block'} user.`
+        )
+      }
+
+      setIsBlocked(!currentlyBlocked)
+
+      popup.toast(
+        currentlyBlocked
+          ? 'User unblocked successfully.'
+          : 'User blocked successfully.',
+        'success'
+      )
+
+      if (!currentlyBlocked) {
+        setPresence({
+          online: false,
+          lastSeen: null,
+          visible: false
+        })
+        setPartnerTyping(false)
+      }
+    } catch (error) {
+      console.error('Block/unblock error:', error)
+
+      popup.toast(
+        error.message || 'Unable to complete the action.',
+        'error'
+      )
+    } finally {
+      setBlockLoading(false)
+    }
+  }
+
+  // Delete is a UI placeholder until backend support is added.
+  const handleDeleteConversation = async () => {
+    const confirmed = await popup.confirm({
+      title: 'Delete Conversation?',
+      message:
+        'This option is not connected yet. Conversation deletion will be implemented with the backend.',
+      confirmText: 'Got it',
+      cancelText: 'Cancel',
+      type: 'info'
+    })
+
+    if (confirmed) {
+      popup.toast(
+        'Conversation deletion will be available after backend implementation.',
+        'info'
+      )
+    }
+
+    setMenuOpen(false)
+  }
+
+  const statusText = !presence.visible
+    ? ''
+    : partnerTyping
+      ? 'typing...'
+      : presence.online
+        ? 'Online'
+        : formatLastSeen(presence.lastSeen)
+
+  if (loading) {
+    return (
+      <div className="chat-empty">
+        <MessageSquare size={40} color="#8b8fe0" />
+        <b>Loading conversation...</b>
+      </div>
+    )
+  }
+
+  if (!u) {
+    return (
+      <div className="chat-empty">
+        <MessageSquare size={40} color="#8b8fe0" />
+        <b>Unable to load this user</b>
+        <small>Please try again.</small>
+      </div>
+    )
+  }
 
   return (
     <>
-
-      {/* Chat Header */}
+      {/* Chat header */}
       <div className="chat-head">
-
         <Link
           to="/messages"
           className="icon-btn back-btn"
@@ -499,69 +782,154 @@ export default function ChatPage({ id }) {
           <ArrowLeft size={20} />
         </Link>
 
-        <Link to={'/user/' + id} className="chat-who">
-
+        <Link
+          to={`/user/${id}`}
+          className="chat-who"
+        >
           <Avatar u={u} size={44} />
 
           <div>
             <b>{u.name}</b>
+
             {statusText && (
               <small>
-                {presence.online && <i className="dot" />}
+                {presence.online && (
+                  <i className="dot" />
+                )}
                 {statusText}
               </small>
             )}
           </div>
-
         </Link>
 
-        <Link
-          to={'/user/' + id}
-          className="icon-btn"
-          aria-label="Profile and block options"
+        {/* Three-dot chat menu */}
+        <div
+          ref={menuRef}
+          style={{
+            position: 'relative',
+            marginLeft: 'auto'
+          }}
         >
-          <MoreVertical size={19} />
-        </Link>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Chat options"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(previous => !previous)}
+          >
+            <MoreVertical size={19} />
+          </button>
 
+          {menuOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                right: 0,
+                width: 220,
+                padding: 6,
+                background: '#fff',
+                border: '1px solid #e5e7eb',
+                borderRadius: 12,
+                boxShadow: '0 8px 24px rgba(0,0,0,0.16)',
+                zIndex: 1000
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  navigate(`/user/${id}`)
+                }}
+                style={menuItemStyle}
+              >
+                <UserRound size={17} />
+                View Profile
+              </button>
+
+              <button
+                type="button"
+                disabled={blockLoading}
+                onClick={() => {
+                  setMenuOpen(false)
+                  handleBlockToggle()
+                }}
+                style={{
+                  ...menuItemStyle,
+                  color: '#dc2626',
+                  opacity: blockLoading ? 0.6 : 1
+                }}
+              >
+                <Ban size={17} />
+                {blockLoading
+                  ? 'Please wait...'
+                  : isBlocked
+                    ? 'Unblock User'
+                    : 'Block User'}
+              </button>
+
+              <div
+                style={{
+                  height: 1,
+                  background: '#e5e7eb',
+                  margin: '5px 0'
+                }}
+              />
+
+              <button
+                type="button"
+                onClick={handleDeleteConversation}
+                style={{
+                  ...menuItemStyle,
+                  color: '#dc2626'
+                }}
+              >
+                <Trash2 size={17} />
+                Delete Conversation
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-
-      {/* Chat Body */}
-      <div className="chat-body" ref={body}>
-
+      {/* Messages */}
+      <div
+        className="chat-body"
+        ref={body}
+      >
         {!msgs.length && (
           <p className="muted center-t">
             No messages yet. Say hello to {u.name}.
           </p>
         )}
 
-        {msgs.map((m, i) => {
-
+        {msgs.map((m, index) => {
           const senderId = Number(m.sender?.id)
           const isMine = senderId === currentUserId
 
           return (
-
             <div
-              key={m.id || i}
+              key={m.id || index}
               className={'msg' + (isMine ? ' me' : '')}
             >
-
-              {!isMine && <Avatar u={u} size={32} />}
+              {!isMine && (
+                <Avatar u={u} size={32} />
+              )}
 
               <div className="bubble">
-
                 <div className="message-content">
                   {m.content}
                 </div>
 
                 <small className="message-time">
-
                   {m.createdAt
-                    ? new Date(m.createdAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })
+                    ? new Date(m.createdAt).toLocaleTimeString(
+                        [],
+                        {
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        }
+                      )
                     : ''}
 
                   {isMine && (
@@ -569,8 +937,8 @@ export default function ChatPage({ id }) {
                       className="message-ticks"
                       style={{
                         color: m.read ? '#1673ff' : '#7b7b9a',
-                        fontWeight: '700',
-                        marginLeft: '5px',
+                        fontWeight: 700,
+                        marginLeft: 5,
                         letterSpacing: '-1px'
                       }}
                       title={m.read ? 'Read' : 'Delivered'}
@@ -578,44 +946,72 @@ export default function ChatPage({ id }) {
                       {m.read ? '✓✓' : '✓'}
                     </span>
                   )}
-
                 </small>
-
               </div>
-
             </div>
           )
         })}
-
       </div>
 
-
-      {/* Message Input */}
-      <form className="chat-input" onSubmit={send}>
-
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Attach"
-        >
-          <Paperclip size={19} />
-        </button>
-
+      {/* Message input */}
+      <form
+        className="chat-input"
+        onSubmit={send}
+      >
         <div className="field pillfield">
           <input
             placeholder="Type a message..."
             value={text}
             onChange={handleInput}
+            disabled={isBlocked}
           />
-          <Smile size={19} color="#8b8fe0" />
+
+          <button
+            type="button"
+            className="emoji-button"
+            aria-label="Open emoji picker"
+            onClick={() =>
+              setShowEmojiPicker(previous => !previous)
+            }
+            disabled={isBlocked}
+          >
+            <Smile size={19} color="#8b8fe0" />
+          </button>
+
+          {showEmojiPicker && (
+            <div className="emoji-picker">
+              <EmojiPicker
+                onEmojiClick={handleEmojiClick}
+                width={320}
+                height={400}
+              />
+            </div>
+          )}
         </div>
 
-        <button className="send" aria-label="Send message">
+        <button
+          className="send"
+          aria-label="Send message"
+          disabled={isBlocked || !text.trim()}
+        >
           <Send size={19} />
         </button>
-
       </form>
-
     </>
   )
+}
+
+const menuItemStyle = {
+  width: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  padding: '11px 12px',
+  border: 'none',
+  borderRadius: 8,
+  background: 'transparent',
+  color: '#172554',
+  fontSize: 14,
+  textAlign: 'left',
+  cursor: 'pointer'
 }

@@ -56,12 +56,10 @@ export function ensureConvo(id) {
 }
 export const initNotifs = [
   { id:1, type:'msg', u:'rahul', title:'Rahul Sharma', text:'Hey! Nice to meet you. Want to grab coffee sometime?', time:'2 min ago', unread:true },
-  { id:2, type:'req', u:'keerthi', title:'Keerthi', text:'sent you a friend request', time:'12 min ago', unread:true, pending:true },
   { id:3, type:'act', u:'vikram', title:'Vikram Reddy', text:'is nearby! (approx. 7.8 km away)', time:'25 min ago', unread:true },
   { id:4, type:'act', icon:'users', title:'New user joined', text:'Sreeja just created her profile.', time:'1 hour ago' },
   { id:5, type:'msg', icon:'msg', title:'Message received', text:'You have 2 new messages.', time:'2 hours ago', to:'/messages' },
   { id:6, type:'act', icon:'heart', title:'Someone liked your profile', text:'Ragini liked your profile.', time:'3 hours ago' },
-  { id:7, type:'act', icon:'users2', title:'Friend request accepted', text:'Keerthi accepted your friend request.', time:'5 hours ago' },
   { id:8, type:'act', icon:'pin', title:'New nearby users', text:'5 new people are around your area.', time:'6 hours ago', to:'/nearby' },
   { id:9, type:'act', icon:'star', title:'Profile viewed', text:'Raghav viewed your profile.', time:'7 hours ago' },
   { id:10, type:'act', icon:'bell', title:'System notification', text:'Your profile is 80% complete. Add more details to get better matches.', time:'1 day ago', to:'/profile/edit' },

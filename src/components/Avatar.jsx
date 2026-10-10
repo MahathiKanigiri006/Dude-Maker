@@ -8,127 +8,85 @@ const HUES = [
 ]
 
 export default function Avatar({ u, size = 44, online }) {
-
-  const name =
-    u?.name ||
-    u?.displayName ||
-    '?'
+  const name = u?.name || u?.displayName || '?'
 
   const h =
     HUES[
-      [...name].reduce(
-        (a, c) => a + c.charCodeAt(0),
-        0
-      ) % HUES.length
+      [...name].reduce((a, c) => a + c.charCodeAt(0), 0) %
+        HUES.length
     ]
 
-  // ==========================================================
-  // GET PROFILE IMAGE URL
-  // ==========================================================
-
   const getImageUrl = () => {
+    const photo = u?.photo || u?.profileImageUrl || ''
 
-    const photo =
-      u?.photo ||
-      u?.profileImageUrl ||
-      ''
+    if (!photo) return ''
 
-    if (!photo) {
-      return ''
-    }
+    if (photo.startsWith('data:image/')) return photo
 
-    // --------------------------------------------------------
-    // Base64 image
-    // --------------------------------------------------------
-
-    if (
-      photo.startsWith('data:image/')
-    ) {
+    if (photo.startsWith('http://') || photo.startsWith('https://')) {
       return photo
     }
-
-    // --------------------------------------------------------
-    // Full URL
-    // --------------------------------------------------------
-
-    if (
-      photo.startsWith('http://') ||
-      photo.startsWith('https://')
-    ) {
-      return photo
-    }
-
-    // --------------------------------------------------------
-    // Backend relative URL
-    //
-    // API_BASE_URL = http://localhost:8080/api
-    //
-    // photo = /uploads/profile/abc.jpg
-    //
-    // Result:
-    // http://localhost:8080/uploads/profile/abc.jpg
-    // --------------------------------------------------------
 
     if (photo.startsWith('/')) {
-
-      const backendBase =
-        API_BASE_URL.replace(
-          /\/api\/?$/,
-          ''
-        )
-
+      const backendBase = API_BASE_URL.replace(/\/api\/?$/, '')
       return `${backendBase}${photo}`
     }
 
     return photo
   }
 
-
-  const imageUrl =
-    getImageUrl()
-
+  const imageUrl = getImageUrl()
 
   return (
-
     <span
       className="avatar"
       style={{
         width: size,
         height: size,
+        minWidth: size,
+        minHeight: size,
+        maxWidth: size,
+        maxHeight: size,
+        flex: `0 0 ${size}px`,
+        display: 'inline-flex',
+        position: 'relative',
+        overflow: 'hidden',
+        boxSizing: 'border-box',
+        borderRadius: '50%',
+        alignItems: 'center',
+        justifyContent: 'center',
         fontSize: size * 0.42,
         background: imageUrl
-          ? '#fff'
-          : `linear-gradient(135deg,${h[0]},${h[1]})`
+          ? '#ffffff'
+          : `linear-gradient(135deg, ${h[0]}, ${h[1]})`
       }}
     >
-
       {imageUrl ? (
-
         <img
           src={imageUrl}
           alt={name}
+          style={{
+            width: '100%',
+            height: '100%',
+            minWidth: 0,
+            minHeight: 0,
+            maxWidth: '100%',
+            maxHeight: '100%',
+            objectFit: 'cover',
+            objectPosition: 'center',
+            borderRadius: '50%',
+            display: 'block'
+          }}
           onError={(e) => {
-
-            console.error(
-              'Avatar image failed:',
-              imageUrl
-            )
-
-            e.currentTarget.style.display =
-              'none'
+            console.error('Avatar image failed:', imageUrl)
+            e.currentTarget.style.display = 'none'
           }}
         />
-
       ) : (
-
         name[0].toUpperCase()
-
       )}
 
-      {online && (
-        <i className="online" />
-      )}
-
+      {online && <i className="online" />}
     </span>
   )
 }

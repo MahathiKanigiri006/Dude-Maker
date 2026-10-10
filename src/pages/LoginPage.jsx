@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+
 import {
   Mail,
   Lock,
@@ -16,7 +17,6 @@ import { Waves, Google } from '../components/Bits'
 import API_BASE_URL from '../api/api'
 
 export default function LoginPage() {
-
   const nav = useNavigate()
 
   const [, setAuth] = useLS('dm_auth', null)
@@ -33,7 +33,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
 
   const submit = async e => {
-
     e.preventDefault()
 
     setErr('')
@@ -49,7 +48,6 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-
       // =========================
       // LOGIN
       // =========================
@@ -58,11 +56,9 @@ export default function LoginPage() {
         `${API_BASE_URL}/auth/login`,
         {
           method: 'POST',
-
           headers: {
             'Content-Type': 'application/json'
           },
-
           body: JSON.stringify({
             email: f.email.trim(),
             password: f.pw
@@ -75,26 +71,19 @@ export default function LoginPage() {
       let data = {}
 
       if (responseText) {
-
         try {
           data = JSON.parse(responseText)
         } catch {
           throw new Error('Invalid response from server.')
         }
-
       }
 
       if (!response.ok) {
-
         throw new Error(
           data.message ||
           'Email or password is incorrect.'
         )
-
       }
-
-      console.log('LOGIN RESPONSE:', data)
-
 
       // =========================
       // SAVE AUTH DATA
@@ -121,29 +110,23 @@ export default function LoginPage() {
         token: data.token
       })
 
-
       // =========================
       // REMOVE OLD USER DATA
       // =========================
 
       localStorage.removeItem('dm_me')
 
-
       // =========================
       // CHECK CURRENT USER PROFILE
       // =========================
 
       try {
-        console.log('PROFILE CHECK TOKEN:', data.token)
-console.log('PROFILE CHECK USER ID:', data.userId)
-
         const profileResponse = await fetch(
           `${API_BASE_URL}/profiles/${data.userId}`,
           {
             method: 'GET',
-
             headers: {
-              'Authorization': `Bearer ${data.token}`
+              Authorization: `Bearer ${data.token}`
             }
           }
         )
@@ -154,50 +137,39 @@ console.log('PROFILE CHECK USER ID:', data.userId)
         let profileData = {}
 
         if (profileText) {
-
           try {
             profileData = JSON.parse(profileText)
           } catch {
             profileData = {}
           }
-
         }
-
 
         // ==========================================
         // PROFILE EXISTS
         // ==========================================
 
         if (profileResponse.ok) {
-
           let interests = []
 
           if (profileData.interests) {
-
             try {
-
-              interests =
-                JSON.parse(profileData.interests)
+              interests = JSON.parse(
+                profileData.interests
+              )
 
               if (!Array.isArray(interests)) {
                 interests = []
               }
-
             } catch {
-
               interests = []
-
             }
-
           }
-
 
           // =========================
           // SAVE PROFILE LOCALLY
           // =========================
 
           setMe({
-
             ...DEFAULT_ME,
 
             id: data.userId,
@@ -230,9 +202,7 @@ console.log('PROFILE CHECK USER ID:', data.userId)
 
             photo:
               profileData.profileImageUrl || ''
-
           })
-
 
           // =========================
           // PROFILE EXISTS
@@ -244,20 +214,16 @@ console.log('PROFILE CHECK USER ID:', data.userId)
           return
         }
 
-
         // ==========================================
         // PROFILE DOES NOT EXIST
         // ==========================================
 
         if (profileResponse.status === 404) {
-
           console.log(
             'No profile found. Redirecting to profile setup.'
           )
 
-
           setMe({
-
             ...DEFAULT_ME,
 
             id: data.userId,
@@ -273,9 +239,7 @@ console.log('PROFILE CHECK USER ID:', data.userId)
                   /^./,
                   c => c.toUpperCase()
                 )
-
           })
-
 
           // =========================
           // NO PROFILE
@@ -287,7 +251,6 @@ console.log('PROFILE CHECK USER ID:', data.userId)
           return
         }
 
-
         // ==========================================
         // OTHER PROFILE SERVER ERROR
         // ==========================================
@@ -298,7 +261,6 @@ console.log('PROFILE CHECK USER ID:', data.userId)
         )
 
       } catch (profileError) {
-
         console.error(
           'Profile loading error:',
           profileError
@@ -313,7 +275,6 @@ console.log('PROFILE CHECK USER ID:', data.userId)
       }
 
     } catch (error) {
-
       // =========================
       // LOGIN ERROR
       // =========================
@@ -329,20 +290,15 @@ console.log('PROFILE CHECK USER ID:', data.userId)
       )
 
     } finally {
-
       // =========================
       // STOP LOADING
       // =========================
 
       setLoading(false)
-
     }
-
   }
 
-
   return (
-
     <div className="auth">
 
       <Waves />
@@ -350,15 +306,12 @@ console.log('PROFILE CHECK USER ID:', data.userId)
       <div className="auth-left">
 
         <Link to="/">
-
           <img
             className="lp-logo"
             src="/reference/logo.jpg"
             alt="DudeMaker"
           />
-
         </Link>
-
 
         <h1>
           Real People<br />
@@ -368,12 +321,10 @@ console.log('PROFILE CHECK USER ID:', data.userId)
           </span>
         </h1>
 
-
         <p className="lead">
           Meet new people, make friends,
           share moments and be yourself.
         </p>
-
 
         {[
           [
@@ -413,18 +364,12 @@ console.log('PROFILE CHECK USER ID:', data.userId)
                 color: fg
               }}
             >
-
               <I size={24} />
-
             </span>
 
-
             <div>
-
               <b>{t}</b>
-
               <small>{d}</small>
-
             </div>
 
           </div>
@@ -433,7 +378,6 @@ console.log('PROFILE CHECK USER ID:', data.userId)
 
       </div>
 
-
       <form
         className="auth-card card"
         onSubmit={submit}
@@ -441,25 +385,20 @@ console.log('PROFILE CHECK USER ID:', data.userId)
       >
 
         <h2>
-
           Welcome{' '}
 
           <span className="grad">
             Back!
           </span>
-
         </h2>
-
 
         <p className="sub">
           Connect with your people and continue your journey.
         </p>
 
-
         <label>
           Email Address
         </label>
-
 
         <div className="field">
 
@@ -479,11 +418,9 @@ console.log('PROFILE CHECK USER ID:', data.userId)
 
         </div>
 
-
         <label>
           Password
         </label>
-
 
         <div className="field">
 
@@ -501,7 +438,6 @@ console.log('PROFILE CHECK USER ID:', data.userId)
             }
           />
 
-
           <button
             type="button"
             onClick={() =>
@@ -509,16 +445,13 @@ console.log('PROFILE CHECK USER ID:', data.userId)
             }
             aria-label="Toggle password"
           >
-
             {show
               ? <EyeOff size={20} />
               : <Eye size={20} />
             }
-
           </button>
 
         </div>
-
 
         <div className="row-between">
 
@@ -539,36 +472,27 @@ console.log('PROFILE CHECK USER ID:', data.userId)
 
           </label>
 
-
           <a
             className="link"
             href="#"
             onClick={e => {
-
               e.preventDefault()
 
               setErr(
                 'Password reset is not available in the demo.'
               )
-
             }}
           >
-
             Forgot Password?
-
           </a>
 
         </div>
 
-
         {err && (
-
           <p className="err">
             {err}
           </p>
-
         )}
-
 
         <button
           className="btn btn-primary btn-block btn-lg"
@@ -587,11 +511,9 @@ console.log('PROFILE CHECK USER ID:', data.userId)
 
         </button>
 
-
         <div className="or">
           <span>OR</span>
         </div>
-
 
         <button
           type="button"
@@ -611,7 +533,6 @@ console.log('PROFILE CHECK USER ID:', data.userId)
 
         </button>
 
-
         <p className="switch">
 
           Don't have an account?{' '}
@@ -628,7 +549,5 @@ console.log('PROFILE CHECK USER ID:', data.userId)
       </form>
 
     </div>
-
   )
-
 }

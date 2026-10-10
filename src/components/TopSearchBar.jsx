@@ -1,25 +1,92 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  useLocation,
+  useNavigate,
+  useSearchParams
+} from 'react-router-dom'
 import { Search } from 'lucide-react'
 
-/* The one shared search bar. On /nearby it filters the list live (?q=); elsewhere Enter opens Nearby Users with the query. */
 export default function TopSearchBar() {
   const nav = useNavigate()
   const { pathname } = useLocation()
-  const [sp, setSp] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+
   const onNearby = pathname === '/nearby'
-  const urlQ = sp.get('q') || ''
-  const [q, setQ] = useState(onNearby ? urlQ : '')
-  useEffect(() => { if (onNearby) setQ(urlQ) }, [onNearby, urlQ])
-  const change = e => {
-    const v = e.target.value; setQ(v)
-    if (onNearby) setSp(v ? { q: v } : {}, { replace: true })
+  const urlQuery = searchParams.get('q') || ''
+
+  const [q, setQ] = useState(urlQuery)
+
+  useEffect(() => {
+    setQ(urlQuery)
+  }, [urlQuery, pathname])
+
+  const handleChange = event => {
+    const value = event.target.value
+    setQ(value)
+
+    // Filter immediately when on Nearby Users.
+    if (onNearby) {
+      setSearchParams(
+        previous => {
+          const next = new URLSearchParams(previous)
+
+          if (value.trim()) {
+            next.set('q', value)
+          } else {
+            next.delete('q')
+          }
+
+          return next
+        },
+        { replace: true }
+      )
+    }
   }
-  const submit = e => { e.preventDefault(); if (!onNearby) nav('/nearby?q=' + encodeURIComponent(q.trim())) }
+
+  const handleSubmit = event => {
+    event.preventDefault()
+
+    const query = q.trim()
+
+    if (onNearby) {
+      setSearchParams(
+        previous => {
+          const next = new URLSearchParams(previous)
+
+          if (query) {
+            next.set('q', query)
+          } else {
+            next.delete('q')
+          }
+
+          return next
+        },
+        { replace: true }
+      )
+    } else {
+      nav(
+        query
+          ? `/nearby?q=${encodeURIComponent(query)}`
+          : '/nearby'
+      )
+    }
+  }
+
   return (
-    <form className="search" role="search" onSubmit={submit}>
-      <Search size={18}/>
-      <input value={q} onChange={change} aria-label="Search people, interests, places" placeholder="Search people, interests, places..."/>
+    <form
+      className="search"
+      role="search"
+      onSubmit={handleSubmit}
+    >
+      <Search size={18} />
+
+      <input
+        type="search"
+        value={q}
+        onChange={handleChange}
+        aria-label="Search people, interests, places"
+        placeholder="Search people, interests, places..."
+      />
     </form>
   )
 }

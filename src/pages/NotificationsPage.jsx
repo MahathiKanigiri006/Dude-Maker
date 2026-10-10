@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+
 import {
   Bell,
   Check,
   ChevronRight,
-  Users,
   MessageSquare,
   Heart,
   MapPin,
@@ -13,107 +13,180 @@ import {
 
 import API_BASE_URL from '../api/api'
 
+
+// ==========================================================
+// ICONS
+// ==========================================================
+
 const IC = {
-  users: [Users, '#dcf7ee', '#0fa37f'],
   msg: [MessageSquare, '#ece7ff', '#6d28d9'],
   heart: [Heart, '#ffe4f6', '#e11fb4'],
-  users2: [Users, '#e2f0ff', '#1673ff'],
   pin: [MapPin, '#efe7ff', '#6d28d9'],
   star: [Star, '#fff4cc', '#f5a300'],
   bell: [Bell, '#ece7ff', '#6d28d9']
 }
 
+
+// ==========================================================
+// TABS
+// ==========================================================
+
 const TABS = [
   ['all', 'All'],
   ['msg', 'Messages'],
-  ['req', 'Friend Requests'],
   ['act', 'Activity']
 ]
+
+
+// ==========================================================
+// PAGE
+// ==========================================================
 
 export default function NotificationsPage() {
 
   const nav = useNavigate()
 
-  const [items, setItems] = useState([])
-  const [tab, setTab] = useState('all')
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] =
+    useState([])
+
+  const [tab, setTab] =
+    useState('all')
+
+  const [loading, setLoading] =
+    useState(true)
+
 
   // ==========================================================
   // LOAD NOTIFICATIONS
   // ==========================================================
 
-  const loadNotifications = async () => {
+  const loadNotifications = async (
+    showLoading = false
+  ) => {
+
     try {
 
-      const token = localStorage.getItem('dm_token')
+      if (showLoading) {
+        setLoading(true)
+      }
+
+      const token =
+        localStorage.getItem('dm_token')
 
       if (!token) {
-        setLoading(false)
+
+        setItems([])
+
         return
       }
 
-      const response = await fetch(
-        `${API_BASE_URL}/notifications`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      )
 
-      const data = await response.json()
+      const response =
+        await fetch(
+          `${API_BASE_URL}/notifications`,
+          {
+            method: 'GET',
+
+            headers: {
+              Authorization:
+                `Bearer ${token}`
+            }
+          }
+        )
+
+
+      const responseText =
+        await response.text()
+
+      let data = []
+
+
+      if (responseText) {
+
+        try {
+
+          data =
+            JSON.parse(responseText)
+
+        } catch {
+
+          data = []
+
+        }
+
+      }
+
 
       if (!response.ok) {
+
         throw new Error(
           data?.message ||
           data?.error ||
+          responseText ||
           'Failed to load notifications'
         )
       }
 
-      const formatted = Array.isArray(data)
-        ? data.map(n => ({
-            id: n.id,
 
-            type:
-              n.type === 'MESSAGE'
-                ? 'msg'
-                : n.type === 'FRIEND_REQUEST'
-                  ? 'req'
+      const formatted =
+        Array.isArray(data)
+
+          ? data.map(n => ({
+
+              id:
+                n.id,
+
+              type:
+                n.type === 'MESSAGE'
+                  ? 'msg'
                   : 'act',
 
-            title:
-              n.title || 'Notification',
+              title:
+                n.title ||
+                'Notification',
 
-            text:
-              n.type === 'MESSAGE'
-                ? 'You got a new message'
-                : (n.message || ''),
+              text:
+                n.type === 'MESSAGE'
+                  ? 'You got a new message'
+                  : (
+                      n.message || ''
+                    ),
 
-            time:
-              n.createdAt
-                ? new Date(n.createdAt).toLocaleString([], {
-                    dateStyle: 'short',
-                    timeStyle: 'short'
-                  })
-                : '',
+              time:
+                n.createdAt
+                  ? new Date(
+                      n.createdAt
+                    ).toLocaleString(
+                      [],
+                      {
+                        dateStyle:
+                          'short',
 
-            unread: !n.read,
+                        timeStyle:
+                          'short'
+                      }
+                    )
+                  : '',
 
-            pending: n.pending,
+              unread:
+                !n.read,
 
-            userId:
-              n.actorUser?.id || null,
+              userId:
+                n.actorUser?.id ||
+                null,
 
-            icon:
-              n.type === 'MESSAGE'
-                ? 'msg'
-                : 'bell'
-          }))
-        : []
+              icon:
+                n.type === 'MESSAGE'
+                  ? 'msg'
+                  : 'bell'
+
+            }))
+
+          : []
+
 
       setItems(formatted)
+
 
     } catch (error) {
 
@@ -126,20 +199,43 @@ export default function NotificationsPage() {
 
     } finally {
 
-      setLoading(false)
+      if (showLoading) {
+        setLoading(false)
+      }
 
     }
+
   }
 
+
+ // ==========================================================
+  // INITIAL LOAD
+  // ==========================================================
+
   useEffect(() => {
-    loadNotifications()
-  }, [])
+
+  const initializeNotifications = async () => {
+
+    // Load and display all notifications
+    await loadNotifications(true)
+
+    // Opening the Notifications page marks
+    // all notifications as read
+    await markAllRead()
+
+  }
+
+  initializeNotifications()
+
+}, [])
+
 
   // ==========================================================
   // COUNT
   // ==========================================================
 
   const cnt = type => {
+
     return items.filter(
       item =>
         item.unread &&
@@ -148,7 +244,9 @@ export default function NotificationsPage() {
           item.type === type
         )
     ).length
+
   }
+
 
   // ==========================================================
   // MARK ONE AS READ
@@ -161,21 +259,32 @@ export default function NotificationsPage() {
       const token =
         localStorage.getItem('dm_token')
 
-      const response = await fetch(
-        `${API_BASE_URL}/notifications/${id}/read`,
-        {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${token}`
+      if (!token) {
+        return
+      }
+
+
+      const response =
+        await fetch(
+          `${API_BASE_URL}/notifications/${id}/read`,
+          {
+            method: 'PUT',
+
+            headers: {
+              Authorization:
+                `Bearer ${token}`
+            }
           }
-        }
-      )
+        )
+
 
       if (!response.ok) {
+
         throw new Error(
           'Failed to mark notification as read'
         )
       }
+
 
       setItems(prev =>
         prev.map(item =>
@@ -188,10 +297,13 @@ export default function NotificationsPage() {
         )
       )
 
-      // Tell top navbar to refresh bell
+
       window.dispatchEvent(
-        new Event('notificationsUpdated')
+        new Event(
+          'notificationsUpdated'
+        )
       )
+
 
     } catch (error) {
 
@@ -201,7 +313,9 @@ export default function NotificationsPage() {
       )
 
     }
+
   }
+
 
   // ==========================================================
   // MARK ALL AS READ
@@ -214,21 +328,32 @@ export default function NotificationsPage() {
       const token =
         localStorage.getItem('dm_token')
 
-      const response = await fetch(
-        `${API_BASE_URL}/notifications/read-all`,
-        {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${token}`
+      if (!token) {
+        return
+      }
+
+
+      const response =
+        await fetch(
+          `${API_BASE_URL}/notifications/read-all`,
+          {
+            method: 'PUT',
+
+            headers: {
+              Authorization:
+                `Bearer ${token}`
+            }
           }
-        }
-      )
+        )
+
 
       if (!response.ok) {
+
         throw new Error(
           'Failed to mark all notifications as read'
         )
       }
+
 
       setItems(prev =>
         prev.map(item => ({
@@ -237,10 +362,13 @@ export default function NotificationsPage() {
         }))
       )
 
-      // Refresh top bell
+
       window.dispatchEvent(
-        new Event('notificationsUpdated')
+        new Event(
+          'notificationsUpdated'
+        )
       )
+
 
     } catch (error) {
 
@@ -250,38 +378,65 @@ export default function NotificationsPage() {
       )
 
     }
+
   }
+
 
   // ==========================================================
   // OPEN NOTIFICATION
   // ==========================================================
 
-  const openNotification = async item => {
+  const openNotification =
+    async item => {
 
-    await markRead(item.id)
+      await markRead(
+        item.id
+      )
 
-    if (
-      item.type === 'msg' &&
-      item.userId
-    ) {
-      nav(`/messages/${item.userId}`)
-      return
+
+      // ======================================================
+      // MESSAGE
+      // ======================================================
+
+      if (
+        item.type === 'msg' &&
+        item.userId
+      ) {
+
+        nav(
+          `/messages/${item.userId}`
+        )
+
+        return
+      }
+
+
+      // ======================================================
+      // OTHER NOTIFICATION
+      // ======================================================
+
+      if (item.userId) {
+
+        nav(
+          `/user/${item.userId}`
+        )
+
+      }
+
     }
 
-    if (item.userId) {
-      nav(`/user/${item.userId}`)
-    }
-  }
 
   // ==========================================================
   // FILTER
   // ==========================================================
 
-  const list = items.filter(
-    item =>
-      tab === 'all' ||
-      item.type === tab
-  )
+  const list =
+    items.filter(
+      item =>
+        tab === 'all' ||
+        item.type === tab
+    )
+
 
   // ==========================================================
   // LOADING
@@ -290,6 +445,7 @@ export default function NotificationsPage() {
   if (loading) {
 
     return (
+
       <div className="notif-grid">
 
         <section className="card pad">
@@ -297,19 +453,26 @@ export default function NotificationsPage() {
           <div className="notif-head">
 
             <span className="ic-xl">
+
               <Bell
                 size={32}
                 fill="#6d28d9"
                 color="#6d28d9"
               />
+
             </span>
 
+
             <div>
-              <h1>Notifications</h1>
+
+              <h1>
+                Notifications
+              </h1>
 
               <p className="sub">
                 Loading your notifications...
               </p>
+
             </div>
 
           </div>
@@ -317,8 +480,11 @@ export default function NotificationsPage() {
         </section>
 
       </div>
+
     )
+
   }
+
 
   // ==========================================================
   // MAIN PAGE
@@ -328,19 +494,26 @@ export default function NotificationsPage() {
 
     <div className="notif-grid">
 
+
       <section className="card pad">
 
-        {/* HEADER */}
+
+        {/* ==================================================
+            HEADER
+        ================================================== */}
 
         <div className="notif-head">
 
           <span className="ic-xl">
+
             <Bell
               size={32}
               fill="#6d28d9"
               color="#6d28d9"
             />
+
           </span>
+
 
           <div>
 
@@ -349,11 +522,14 @@ export default function NotificationsPage() {
             </h1>
 
             <p className="sub">
+
               Stay updated with your connections,
               messages and activity.
+
             </p>
 
           </div>
+
 
           <button
             className="btn btn-outline"
@@ -369,7 +545,9 @@ export default function NotificationsPage() {
         </div>
 
 
-        {/* TABS */}
+        {/* ==================================================
+            TABS
+        ================================================== */}
 
         <div className="tabs4">
 
@@ -378,11 +556,13 @@ export default function NotificationsPage() {
 
               <button
                 key={key}
+
                 className={
                   tab === key
                     ? 'on'
                     : ''
                 }
+
                 onClick={() =>
                   setTab(key)
                 }
@@ -390,10 +570,15 @@ export default function NotificationsPage() {
 
                 {label}
 
+
                 {cnt(key) > 0 && (
+
                   <em className="badge">
+
                     {cnt(key)}
+
                   </em>
+
                 )}
 
               </button>
@@ -404,7 +589,9 @@ export default function NotificationsPage() {
         </div>
 
 
-        {/* NOTIFICATIONS */}
+        {/* ==================================================
+            NOTIFICATIONS
+        ================================================== */}
 
         <div className="nlist">
 
@@ -418,10 +605,12 @@ export default function NotificationsPage() {
               IC[item.icon] ||
               IC.bell
 
+
             return (
 
               <div
                 key={item.id}
+
                 className={
                   'nitem' +
                   (
@@ -432,21 +621,32 @@ export default function NotificationsPage() {
                 }
               >
 
+
+                {/* ==========================================
+                    MAIN NOTIFICATION
+                ========================================== */}
+
                 <button
                   className="nmain"
+
                   onClick={() =>
-                    openNotification(item)
+                    openNotification(
+                      item
+                    )
                   }
                 >
 
                   <span
                     className="nic"
+
                     style={{
                       background: bg,
                       color: fg
                     }}
                   >
+
                     <Icon size={22} />
+
                   </span>
 
 
@@ -468,7 +668,9 @@ export default function NotificationsPage() {
                     {item.time}
 
                     {item.unread && (
+
                       <i className="udot" />
+
                     )}
 
                   </span>
@@ -484,13 +686,20 @@ export default function NotificationsPage() {
               </div>
 
             )
+
           })}
 
+
+          {/* ==================================================
+              EMPTY
+          ================================================== */}
 
           {!list.length && (
 
             <p className="muted center-t">
+
               You're all caught up.
+
             </p>
 
           )}
@@ -500,7 +709,9 @@ export default function NotificationsPage() {
       </section>
 
 
-      {/* RIGHT SIDE */}
+      {/* ====================================================
+          RIGHT SIDE
+      ==================================================== */}
 
       <aside className="notif-side">
 
@@ -518,18 +729,27 @@ export default function NotificationsPage() {
 
         </div>
 
+
         <span className="script">
-          Stay<br />
+
+          Stay
+          <br />
           Connected
+
         </span>
 
+
         <p>
+
           New people, new conversations,
           new possibilities.
+
         </p>
 
       </aside>
 
     </div>
+
   )
+
 }

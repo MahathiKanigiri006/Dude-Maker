@@ -12,17 +12,19 @@ import {
 
 import { API_BASE_URL } from '../api/api'
 import Avatar from '../components/Avatar'
+import { popup } from '../components/Popup'
 
 export default function BlockedUsersPage() {
   const [blocked, setBlocked] = useState([])
   const [q, setQ] = useState('')
   const [loading, setLoading] = useState(true)
+  const [unblockingId, setUnblockingId] = useState(null)
 
-  // Load real blocked users from backend
   useEffect(() => {
     loadBlockedUsers()
   }, [])
 
+  // Load blocked users from the backend
   async function loadBlockedUsers() {
     try {
       const token = localStorage.getItem('dm_token')
@@ -34,12 +36,11 @@ export default function BlockedUsersPage() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to load blocked users')
+        throw new Error('Failed to load blocked users.')
       }
 
       const data = await response.json()
 
-      // Convert backend data to the format used by this page
       const users = data.map(block => {
         const user = block.blocked
         const profile = user?.profile
@@ -58,17 +59,42 @@ export default function BlockedUsersPage() {
       })
 
       setBlocked(users)
-
     } catch (error) {
       console.error('Error loading blocked users:', error)
+      popup.toast(
+        error.message || 'Unable to load blocked users.',
+        'error'
+      )
       setBlocked([])
     } finally {
       setLoading(false)
     }
   }
 
+  // Ask for confirmation before unblocking
   async function unblockUser(userId) {
+    if (unblockingId !== null) return
+
+    const user = blocked.find(
+      item => String(item.id) === String(userId)
+    )
+
+    if (!user) return
+
+    const confirmed = await popup.confirm({
+      title: 'Unblock this user?',
+      message: `Are you sure you want to unblock ${user.name}? They will no longer appear in your blocked users list.`,
+      confirmText: 'Unblock User',
+      cancelText: 'Cancel',
+      type: 'danger'
+    })
+
+    // Do nothing if the user selects Cancel
+    if (!confirmed) return
+
     const token = localStorage.getItem('dm_token')
+
+    setUnblockingId(userId)
 
     try {
       const response = await fetch(
@@ -82,17 +108,29 @@ export default function BlockedUsersPage() {
       )
 
       if (!response.ok) {
-        throw new Error('Failed to unblock user')
+        throw new Error('Failed to unblock user. Please try again.')
       }
 
-      // Remove from UI immediately
-      setBlocked(prev =>
-        prev.filter(user => user.id !== userId)
+      // Remove the user from the list after backend success
+      setBlocked(previous =>
+        previous.filter(
+          item => String(item.id) !== String(userId)
+        )
       )
 
+      popup.toast(
+        `${user.name} has been unblocked successfully.`,
+        'success'
+      )
     } catch (error) {
       console.error('Unblock error:', error)
-      alert('Failed to unblock user. Please try again.')
+
+      popup.toast(
+        error.message || 'Failed to unblock user. Please try again.',
+        'error'
+      )
+    } finally {
+      setUnblockingId(null)
     }
   }
 
@@ -109,7 +147,7 @@ export default function BlockedUsersPage() {
       diffMs / (1000 * 60 * 60 * 24)
     )
 
-    if (diffDays === 0) {
+    if (diffDays <= 0) {
       return 'today'
     }
 
@@ -183,7 +221,6 @@ export default function BlockedUsersPage() {
         </div>
 
         <div className="blist">
-
           {/* Loading */}
           {loading && (
             <p className="muted center-t">
@@ -191,7 +228,7 @@ export default function BlockedUsersPage() {
             </p>
           )}
 
-          {/* Users */}
+          {/* Blocked users */}
           {!loading &&
             list.map(user => (
               <div
@@ -226,8 +263,11 @@ export default function BlockedUsersPage() {
                 <button
                   className="btn btn-outline sm"
                   onClick={() => unblockUser(user.id)}
+                  disabled={unblockingId !== null}
                 >
-                  Unblock
+                  {String(unblockingId) === String(user.id)
+                    ? 'Unblocking...'
+                    : 'Unblock'}
                 </button>
 
                 <MoreVertical
@@ -237,7 +277,7 @@ export default function BlockedUsersPage() {
               </div>
             ))}
 
-          {/* No users */}
+          {/* No blocked users */}
           {!loading &&
             !list.length &&
             !q && (
@@ -266,7 +306,7 @@ export default function BlockedUsersPage() {
               </div>
             )}
 
-          {/* Search empty */}
+          {/* Search returned no users */}
           {!loading &&
             !list.length &&
             q && (

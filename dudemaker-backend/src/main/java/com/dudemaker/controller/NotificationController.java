@@ -58,14 +58,6 @@ public class NotificationController {
                 notificationService.countUnread(currentUser(authentication).getId()));
     }
 
-    // Get pending notifications
-    @GetMapping("/pending")
-    public ResponseEntity<List<Notification>> getPendingNotifications(
-            Authentication authentication) {
-
-        return ResponseEntity.ok(
-                notificationService.getPendingNotifications(currentUser(authentication)));
-    }
 
     // Mark one notification as read (owner only)
     @PutMapping("/{id}/read")

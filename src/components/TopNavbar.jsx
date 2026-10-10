@@ -13,61 +13,116 @@ export default function TopNavbar({ showSearch = true }) {
   const [me] = useLS('dm_me', DEFAULT_ME)
   const [unread, setUnread] = useState(0)
 
-  // Unread notification count (one COUNT query on the backend)
-  const loadUnreadNotifications = async () => {
-
-    try {
-
-      const token = localStorage.getItem('dm_token')
-
-      if (!token) {
-        setUnread(0)
-        return
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/notifications/unread/count`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      )
-
-      if (!response.ok) return
-
-      const count = await response.json()
-      setUnread(Number(count) || 0)
-
-    } catch (error) {
-      console.error('Failed to load notification count:', error)
-    }
-  }
-
   useEffect(() => {
 
+    let cancelled = false
+    let interval = null
+
+    const loadUnreadNotifications = async () => {
+
+      try {
+
+        const token = localStorage.getItem('dm_token')
+
+        if (!token) {
+          if (!cancelled) {
+            setUnread(0)
+          }
+          return
+        }
+
+        const response = await fetch(
+          `${API_BASE_URL}/notifications/unread/count`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        if (!response.ok) {
+          return
+        }
+
+        const count = await response.json()
+
+        if (!cancelled) {
+          setUnread(Number(count) || 0)
+        }
+
+      } catch (error) {
+
+        if (!cancelled) {
+          console.error(
+            'Failed to load notification count:',
+            error
+          )
+        }
+
+      }
+    }
+
+
+    // Load once when navbar is mounted
     loadUnreadNotifications()
 
+
     // Refresh every 30 seconds
-    const interval = setInterval(loadUnreadNotifications, 30000)
+    interval = setInterval(
+      loadUnreadNotifications,
+      30000
+    )
 
-    // Refresh immediately when NotificationsPage marks something as read
-    const handleNotificationUpdate = () => loadUnreadNotifications()
 
-    window.addEventListener('notificationsUpdated', handleNotificationUpdate)
+    // Refresh immediately when notifications change
+    const handleNotificationUpdate = () => {
+      loadUnreadNotifications()
+    }
+
+    window.addEventListener(
+      'notificationsUpdated',
+      handleNotificationUpdate
+    )
+
 
     return () => {
-      clearInterval(interval)
-      window.removeEventListener('notificationsUpdated', handleNotificationUpdate)
+
+      cancelled = true
+
+      if (interval) {
+        clearInterval(interval)
+      }
+
+      window.removeEventListener(
+        'notificationsUpdated',
+        handleNotificationUpdate
+      )
+
     }
 
   }, [])
+
 
   return (
 
     <header className="top">
 
-      <Link to="/home" className="top-logo">
-        <img src="/reference/logo.jpg" alt="DudeMaker" />
+      <Link
+        to="/home"
+        className="top-logo"
+      >
+
+        <img
+          src="/reference/logo.jpg"
+          alt="DudeMaker"
+        />
+
       </Link>
 
+
       {showSearch && <TopSearchBar />}
+
 
       {/* Notification Bell */}
       <Link
@@ -75,18 +130,32 @@ export default function TopNavbar({ showSearch = true }) {
         className="bell"
         aria-label="Notifications"
       >
+
         <Bell size={21} />
 
         {unread > 0 && (
-          <em className="badge">{unread}</em>
+          <em className="badge">
+            {unread}
+          </em>
         )}
+
       </Link>
 
+
       {/* Profile */}
-      <Link to="/profile" aria-label="My profile">
-        <Avatar u={me} size={38} />
+      <Link
+        to="/profile"
+        aria-label="My profile"
+      >
+
+        <Avatar
+          u={me}
+          size={38}
+        />
+
       </Link>
 
     </header>
+
   )
 }
