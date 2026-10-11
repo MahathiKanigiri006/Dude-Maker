@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import {
@@ -54,14 +54,59 @@ export default function NotificationsPage() {
 
   const [loading, setLoading] =
     useState(true)
+  
+  const soundEnabledRef = useRef(false)
+  const knownNotificationIds = useRef(null)
+  const audioContextRef = useRef(null)
+  const playNotificationSound = () => {
+    if (!soundEnabledRef.current) return
 
+    try {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext
+
+      if (!AudioContextClass) return
+
+      if (!audioContextRef.current) {
+        audioContextRef.current = new AudioContextClass()
+      }
+
+      const audioContext = audioContextRef.current
+
+      if (audioContext.state !== 'running') return
+
+      const oscillator = audioContext.createOscillator()
+      const gain = audioContext.createGain()
+
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(
+        880,
+        audioContext.currentTime
+      )
+
+      gain.gain.setValueAtTime(0.12, audioContext.currentTime)
+      gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        audioContext.currentTime + 0.25
+      )
+
+      oscillator.connect(gain)
+      gain.connect(audioContext.destination)
+
+      oscillator.start()
+      oscillator.stop(audioContext.currentTime + 0.25)
+    } catch (error) {
+      console.error('Notification sound error:', error)
+    }
+  }
 
   // ==========================================================
   // LOAD NOTIFICATIONS
   // ==========================================================
 
   const loadNotifications = async (
-    showLoading = false
+    showLoading = false,
+    detectNew = false
   ) => {
 
     try {
@@ -136,56 +181,63 @@ export default function NotificationsPage() {
               id:
                 n.id,
 
+              
               type:
                 n.type === 'MESSAGE'
                   ? 'msg'
-                  : 'act',
+                  : n.type === 'PROFILE_VIEW'
+                    ? 'act'
+                    : 'act',
 
               title:
-                n.title ||
-                'Notification',
-
-              text:
                 n.type === 'MESSAGE'
-                  ? 'You got a new message'
-                  : (
-                      n.message || ''
-                    ),
+                  ? `${n.actorUser?.displayName ||
+                      n.actorUser?.name ||
+                      n.actorUser?.email?.split('@')[0] ||
+                      'Someone'} sent you a message`
+                  : n.type === 'PROFILE_VIEW'
+                    ? 'Profile viewed'
+                    : n.title || 'Notification',
 
-              time:
-                n.createdAt
-                  ? new Date(
-                      n.createdAt
-                    ).toLocaleString(
-                      [],
-                      {
-                        dateStyle:
-                          'short',
+              text: n.message || '',
 
-                        timeStyle:
-                          'short'
-                      }
-                    )
-                  : '',
-
-              unread:
-                !n.read,
-
-              userId:
-                n.actorUser?.id ||
-                null,
+              userId: n.actorUser?.id || null,
 
               icon:
                 n.type === 'MESSAGE'
                   ? 'msg'
-                  : 'bell'
+                  : n.type === 'PROFILE_VIEW'
+                    ? 'heart'
+                    : 'bell',
+
 
             }))
 
           : []
 
 
-      setItems(formatted)
+      const currentIds = new Set(
+  formatted.map(item => item.id)
+)
+
+if (knownNotificationIds.current === null) {
+  // Initial load: remember existing notifications without a sound.
+  knownNotificationIds.current = currentIds
+} else if (detectNew) {
+  const hasNewNotification = formatted.some(
+    item => !knownNotificationIds.current.has(item.id)
+  )
+
+  if (hasNewNotification) {
+    playNotificationSound()
+  }
+
+  knownNotificationIds.current = currentIds
+} else {
+  knownNotificationIds.current = currentIds
+}
+
+setItems(formatted)
 
 
     } catch (error) {
@@ -212,22 +264,79 @@ export default function NotificationsPage() {
   // INITIAL LOAD
   // ==========================================================
 
+  
   useEffect(() => {
+    let active = true
 
-  const initializeNotifications = async () => {
+    const loadSoundPreference = async () => {
+      const token = localStorage.getItem('dm_token')
 
-    // Load and display all notifications
-    await loadNotifications(true)
+      if (!token) return
 
-    // Opening the Notifications page marks
-    // all notifications as read
-    await markAllRead()
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/settings/me`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
 
-  }
+        if (!response.ok) return
 
-  initializeNotifications()
+        const settings = await response.json()
+        const enabled = settings.sound === true
 
-}, [])
+        if (active) {
+          soundEnabledRef.current = enabled
+        }
+      } catch (error) {
+        console.error('Could not load sound preference:', error)
+      }
+    }
+
+    loadNotifications(true)
+    loadSoundPreference()
+
+    const intervalId = window.setInterval(() => {
+      loadNotifications(false, true)
+    }, 5000)
+
+    // Browsers may require a user interaction before playing audio.
+    const enableAudio = async () => {
+      try {
+        const AudioContextClass =
+          window.AudioContext || window.webkitAudioContext
+
+        if (!AudioContextClass) return
+
+        if (!audioContextRef.current) {
+          audioContextRef.current = new AudioContextClass()
+        }
+
+        if (audioContextRef.current.state === 'suspended') {
+          await audioContextRef.current.resume()
+        }
+      } catch (error) {
+        console.error('Could not enable notification audio:', error)
+      }
+    }
+
+    window.addEventListener('pointerdown', enableAudio)
+    window.addEventListener('keydown', enableAudio)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+      window.removeEventListener('pointerdown', enableAudio)
+      window.removeEventListener('keydown', enableAudio)
+    }
+  }, [])
+  
+
+  
+
 
 
   // ==========================================================

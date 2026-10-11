@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-
+import usePresence from '../components/usePresence'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import {
@@ -51,6 +51,9 @@ export default function NearbyUsersPage() {
   // ==========================================================
 
   const [users, setUsers] = useState([])
+  const onlineMap = usePresence(
+    users.map(u => u.userId).filter(Boolean)
+  )
 
   const [loading, setLoading] = useState(true)
 
@@ -1024,22 +1027,14 @@ export default function NearbyUsersPage() {
                   >
 
                     <Avatar
-
-                      u={{
-
-                        name:
-                          u.displayName,
-
-                        photo:
-                          u.profileImageUrl
-
-                      }}
-
-                      size={104}
-
-                      online
-
-                    />
+                    u={{
+                      id: u.userId,
+                      name: u.displayName,
+                      photo: u.profileImageUrl || ''
+                    }}
+                    size={104}
+                    online={!!onlineMap[u.userId]}
+                  />
 
 
                     <div>

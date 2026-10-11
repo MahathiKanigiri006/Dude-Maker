@@ -250,33 +250,30 @@ public class BlockedUserController {
     // =========================================================
 
     @GetMapping("/{userId}")
-    public ResponseEntity<Boolean> isBlocked(
-
+    public ResponseEntity<Map<String, Boolean>> isBlocked(
             @PathVariable Long userId,
-
             Authentication authentication) {
 
-        User me =
-                currentUser(authentication);
+        User me = currentUser(authentication);
 
+        User otherUser = userRepository
+                .findById(userId)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
 
-        User otherUser =
-                userRepository
-                        .findById(userId)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "User not found"));
+        boolean blockedByMe =
+                blockedUserService.isBlocked(me, otherUser);
 
+        boolean blockedEitherWay =
+                blockedByMe
+                || blockedUserService.isBlocked(otherUser, me);
 
-        return ResponseEntity.ok(
-                blockedUserService
-                        .isBlocked(
-                                me,
-                                otherUser
-                        )
-        );
+        Map<String, Boolean> result = new HashMap<>();
+        result.put("blockedByMe", blockedByMe);
+        result.put("blockedEitherWay", blockedEitherWay);
+
+        return ResponseEntity.ok(result);
     }
-
 
     // =========================================================
     // UNBLOCK USER

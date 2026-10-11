@@ -5,6 +5,7 @@ import com.dudemaker.dto.DistanceResponse;
 import com.dudemaker.entity.Profile;
 import com.dudemaker.entity.User;
 import com.dudemaker.entity.UserSettings;
+import com.dudemaker.repository.BlockedUserRepository;
 import com.dudemaker.repository.ProfileRepository;
 import com.dudemaker.repository.UserRepository;
 import com.dudemaker.repository.UserSettingsRepository;
@@ -22,15 +23,18 @@ public class DistanceService {
     private final ProfileRepository profileRepository;
     private final UserRepository userRepository;
     private final UserSettingsRepository settingsRepository;
+    private final BlockedUserRepository blockedUserRepository;
 
     public DistanceService(
             ProfileRepository profileRepository,
             UserRepository userRepository,
-            UserSettingsRepository settingsRepository) {
+            UserSettingsRepository settingsRepository,
+            BlockedUserRepository blockedUserRepository) {
 
         this.profileRepository = profileRepository;
         this.userRepository = userRepository;
         this.settingsRepository = settingsRepository;
+        this.blockedUserRepository = blockedUserRepository;
     }
 
     @Transactional(readOnly = true)
@@ -43,6 +47,7 @@ public class DistanceService {
                 || !authentication.isAuthenticated()
                 || authentication.getName() == null
                 || "anonymousUser".equals(authentication.getName())) {
+
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Please log in."
@@ -58,6 +63,7 @@ public class DistanceService {
 
         if (targetUserId == null
                 || currentUser.getId().equals(targetUserId)) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Invalid target user."
@@ -70,6 +76,17 @@ public class DistanceService {
                         "Target user not found."
                 ));
 
+        // Hide distance if either user has blocked the other.
+        if (blockedUserRepository.countBlockBetweenUsers(
+                currentUser.getId(),
+                targetUser.getId()) > 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Distance information is not available."
+            );
+        }
+
         UserSettings targetSettings = targetUser.getEmail() == null
                 ? null
                 : settingsRepository
@@ -79,6 +96,7 @@ public class DistanceService {
         if (targetSettings != null
                 && (!targetSettings.isVisibility()
                     || !targetSettings.isDiscovery())) {
+
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Distance information is not available."
@@ -101,6 +119,7 @@ public class DistanceService {
 
         if (currentProfile.getLatitude() == null
                 || currentProfile.getLongitude() == null) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Your location is not available."
@@ -109,6 +128,7 @@ public class DistanceService {
 
         if (targetProfile.getLatitude() == null
                 || targetProfile.getLongitude() == null) {
+
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "This user's location is not available."
@@ -125,7 +145,6 @@ public class DistanceService {
         boolean locationPrivacyEnabled = targetSettings == null
                 || targetSettings.isLocation();
 
-        // Display approximate distance when privacy is enabled.
         distance = locationPrivacyEnabled
                 ? Math.round(distance)
                 : Math.round(distance * 10.0) / 10.0;

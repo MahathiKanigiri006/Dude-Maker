@@ -54,4 +54,14 @@ public class NotificationService {
     public void markAllAsRead(Long userId) {
         notificationRepository.markAllReadByUserId(userId);
     }
+    @Transactional
+    public void markMessageNotificationsAsRead(
+            Long receiverId,
+            Long senderId) {
+
+        notificationRepository.markMessageNotificationsAsRead(
+                receiverId,
+                senderId
+        );
+    }
 }

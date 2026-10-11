@@ -132,4 +132,16 @@ public class MessageController {
                 MessageResponse.from(
                         messageService.sendMessage(sender.getId(), receiverId, content)));
     }
+ // Delete conversation for the logged-in user only
+    @DeleteMapping("/conversations/{userId}")
+    public ResponseEntity<String> deleteConversation(
+            @PathVariable Long userId,
+            Authentication authentication) {
+
+        Long currentUserId = currentUser(authentication).getId();
+
+        messageService.deleteConversation(currentUserId, userId);
+
+        return ResponseEntity.ok("Conversation deleted successfully");
+    }
 }

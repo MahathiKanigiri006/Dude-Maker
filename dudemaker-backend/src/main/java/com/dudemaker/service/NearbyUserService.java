@@ -4,6 +4,7 @@ package com.dudemaker.service;
 import com.dudemaker.dto.NearbyUserResponse;
 import com.dudemaker.entity.User;
 import com.dudemaker.entity.UserSettings;
+import com.dudemaker.repository.BlockedUserRepository;
 import com.dudemaker.repository.NearbyUserView;
 import com.dudemaker.repository.ProfileRepository;
 import com.dudemaker.repository.UserRepository;
@@ -22,21 +23,23 @@ public class NearbyUserService {
     private final ProfileRepository profileRepository;
     private final UserRepository userRepository;
     private final UserSettingsRepository userSettingsRepository;
+    private final BlockedUserRepository blockedUserRepository;
 
     public NearbyUserService(
             ProfileRepository profileRepository,
             UserRepository userRepository,
-            UserSettingsRepository userSettingsRepository) {
+            UserSettingsRepository userSettingsRepository,
+            BlockedUserRepository blockedUserRepository) {
 
         this.profileRepository = profileRepository;
         this.userRepository = userRepository;
         this.userSettingsRepository = userSettingsRepository;
+        this.blockedUserRepository = blockedUserRepository;
     }
 
     @Transactional(readOnly = true)
     public List<NearbyUserResponse> getNearbyUsers(Double radiusKm) {
 
-        // Validate radius.
         if (radiusKm == null
                 || !Double.isFinite(radiusKm)
                 || radiusKm <= 0
@@ -46,7 +49,6 @@ public class NearbyUserService {
                     "Radius must be greater than 0 and at most 500 km.");
         }
 
-        // Get the authenticated user.
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
 
@@ -65,7 +67,6 @@ public class NearbyUserService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Authenticated user was not found."));
 
-        // Convert kilometres to metres for the existing repository query.
         double radiusMeters = radiusKm * 1000.0;
 
         List<NearbyUserView> nearbyUsers =
@@ -73,11 +74,10 @@ public class NearbyUserService {
                         currentUser.getId(),
                         radiusMeters);
 
-        // Only Nearby Discovery controls inclusion in nearby results.
-        // Profile Visibility is deliberately NOT checked here.
         return nearbyUsers.stream()
                 .filter(this::isNearbyDiscoveryEnabled)
-                .map(this::convertToResponse)
+                .map(nearbyUser ->
+                        convertToResponse(nearbyUser, currentUser.getId()))
                 .toList();
     }
 
@@ -92,7 +92,8 @@ public class NearbyUserService {
     }
 
     private NearbyUserResponse convertToResponse(
-            NearbyUserView nearbyUser) {
+            NearbyUserView nearbyUser,
+            Long viewerId) {
 
         User user = userRepository.findById(nearbyUser.getUserId())
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -102,16 +103,25 @@ public class NearbyUserService {
                 .findByUserEmail(user.getEmail())
                 .orElse(null);
 
-        // Your projection already returns kilometres.
-        double distanceKm = nearbyUser.getDistanceKm() != null
-                ? nearbyUser.getDistanceKm()
-                : 0.0;
+        Double distanceKm = nearbyUser.getDistanceKm();
 
-        // When Location Privacy is ON, round to an approximate whole km.
-        if (settings != null && settings.isLocation()) {
-            distanceKm = Math.round(distanceKm);
-        } else {
-            distanceKm = Math.round(distanceKm * 10.0) / 10.0;
+        boolean blockedEitherWay =
+                blockedUserRepository.countBlockBetweenUsers(
+                        viewerId,
+                        nearbyUser.getUserId()) > 0;
+
+        // Hide distance if either user has blocked the other.
+        if (blockedEitherWay) {
+            distanceKm = null;
+        } else if (distanceKm != null) {
+
+            // Preserve the existing location privacy behavior.
+            if (settings != null && settings.isLocation()) {
+                distanceKm = (double) Math.round(distanceKm);
+            } else {
+                distanceKm =
+                        Math.round(distanceKm * 10.0) / 10.0;
+            }
         }
 
         return new NearbyUserResponse(

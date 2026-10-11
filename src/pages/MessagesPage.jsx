@@ -75,9 +75,27 @@ export default function MessagesPage() {
     }
   }
 
+  
   useEffect(() => {
     loadConversations()
+
+    const handleMessagesUpdated = () => {
+      loadConversations()
+    }
+
+    window.addEventListener(
+      'messagesUpdated',
+      handleMessagesUpdated
+    )
+
+    return () => {
+      window.removeEventListener(
+        'messagesUpdated',
+        handleMessagesUpdated
+      )
+    }
   }, [])
+
 
 
   // ==========================================================
@@ -404,103 +422,82 @@ export default function MessagesPage() {
    GET /messages/conversations
    ========================================================= */
 
-function ConversationItem({
-  conversation,
-  active
-}) {
-
-  // Build the user object directly from
-  // the conversation response.
+function ConversationItem({ conversation, active }) {
   const user = {
-
     id: conversation.userId,
-
-    name:
-      conversation.displayName ||
-      'User',
-
+    name: conversation.displayName || 'User',
     age: null,
-
     gender: '',
-
     college: '',
-
     location: '',
-
     area: '',
-
     interests: [],
-
-    photo:
-      conversation.profileImageUrl ||
-      ''
+    photo: conversation.profileImageUrl || ''
   }
 
+  const messageDate = conversation.lastMessageTime
+    ? new Date(conversation.lastMessageTime)
+    : null
+
+  const validDate =
+    messageDate && !Number.isNaN(messageDate.getTime())
+
+  const now = new Date()
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  const isToday =
+    validDate && messageDate.toDateString() === now.toDateString()
+
+  const isYesterday =
+    validDate && messageDate.toDateString() === yesterday.toDateString()
+
+  const formatTime = date =>
+  date.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  })
+
+  let displayTime = ''
+
+  if (validDate) {
+    if (isToday) {
+      displayTime = formatTime(messageDate)
+    } else if (isYesterday) {
+      displayTime = 'Yesterday'
+    } else {
+      displayTime = messageDate.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short'
+      })
+    }
+  }
 
   return (
-
     <Link
       to={'/messages/' + user.id}
-      className={
-        'convo' +
-        (active ? ' active' : '')
-      }
+      className={'convo' + (active ? ' active' : '')}
     >
+      <Avatar u={user} size={46} />
 
-      {/* User Avatar */}
-      <Avatar
-        u={user}
-        size={46}
-      />
-
-
-      {/* User Information */}
       <div>
+        <b>{user.name}</b>
 
-        <b>
-          {user.name}
-        </b>
-
-        <small>
-          {conversation.lastMessage ||
-            'Say hello'}
+        <small className="conversation-last-message">
+          {conversation.lastMessage || 'No messages yet'}
         </small>
-
       </div>
 
-
-      {/* Time + unread count */}
       <div className="cmeta">
-
-        <small>
-
-          {conversation.lastMessageTime
-            ? new Date(
-                conversation.lastMessageTime
-              ).toLocaleTimeString(
-                [],
-                {
-                  hour: '2-digit',
-                  minute: '2-digit'
-                }
-              )
-            : ''}
-
-        </small>
-
+        <small>{displayTime}</small>
 
         {conversation.unreadCount > 0 && (
-
           <em className="badge purple">
-
             {conversation.unreadCount}
-
           </em>
-
         )}
-
       </div>
-
     </Link>
   )
 }

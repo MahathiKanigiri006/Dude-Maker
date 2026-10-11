@@ -1,6 +1,6 @@
 
 package com.dudemaker.controller;
-
+import com.dudemaker.entity.Notification;
 import com.dudemaker.dto.ProfileRequest;
 import com.dudemaker.dto.ProfileResponse;
 import com.dudemaker.entity.Profile;
@@ -9,7 +9,7 @@ import com.dudemaker.entity.UserSettings;
 import com.dudemaker.repository.UserRepository;
 import com.dudemaker.repository.UserSettingsRepository;
 import com.dudemaker.service.ProfileService;
-
+import com.dudemaker.service.NotificationService;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -33,15 +33,17 @@ public class ProfileController {
     private final ProfileService profileService;
     private final UserRepository userRepository;
     private final UserSettingsRepository settingsRepository;
-
+    private final NotificationService notificationService;
     public ProfileController(
             ProfileService profileService,
             UserRepository userRepository,
-            UserSettingsRepository settingsRepository) {
+            UserSettingsRepository settingsRepository,
+            NotificationService notificationService) {
 
         this.profileService = profileService;
         this.userRepository = userRepository;
         this.settingsRepository = settingsRepository;
+        this.notificationService = notificationService;
     }
 
     // Get the authenticated user.
@@ -119,20 +121,57 @@ public class ProfileController {
                         "User or profile not found."
                 ));
 
-        // Users can always view their own profile.
+        // Preserve profile visibility settings.
         if (!me.getId().equals(target.getId())
                 && !isProfileVisible(target)) {
 
-            // Return 404 so the endpoint does not reveal a hidden profile.
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "User or profile not found."
             );
         }
 
-        return ResponseEntity.ok(
-                profileService.getProfile(userId)
-        );
+        ProfileResponse profile = profileService.getProfile(userId);
+
+
+        // Notify the profile owner only if Profile Interactions is enabled.
+        if (!me.getId().equals(target.getId())) {
+
+
+		boolean notificationsEnabled = me.getEmail() != null
+		        && settingsRepository
+		                .findByUserEmail(me.getEmail())
+		                .map(UserSettings::isConns)
+		                .orElse(true);
+
+
+            if (notificationsEnabled) {
+                Notification notification = new Notification();
+                notification.setUser(target);
+                notification.setActorUser(me);
+                notification.setType("PROFILE_VIEW");
+                notification.setTitle("Profile Viewed");
+
+                String viewerName = profileService
+                        .getProfile(me.getId())
+                        .getDisplayName();
+
+                if (viewerName == null || viewerName.isBlank()) {
+                    viewerName = me.getEmail().split("@")[0];
+                }
+
+                notification.setMessage(
+                        viewerName + " viewed your profile"
+                );
+                notification.setRead(false);
+                notification.setPending(false);
+
+                notificationService.createNotification(notification);
+            }
+        }
+
+
+        return ResponseEntity.ok(profile);
     }
 
     // Update a profile.

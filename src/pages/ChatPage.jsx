@@ -25,35 +25,39 @@ function formatLastSeen(ms) {
 
   const then = new Date(ms)
   const now = new Date()
-  const mins = Math.floor((now - then) / 60000)
 
-  if (mins < 1) return 'last seen just now'
-  if (mins < 60) return `last seen ${mins} min ago`
+  if (Number.isNaN(then.getTime())) return 'Offline'
 
-  const time = then.toLocaleTimeString([], {
+  const mins = Math.max(0, Math.floor((now - then) / 60000))
+
+  // Show minutes for the first 60 minutes
+  if (mins < 60) {
+    return mins === 0
+      ? 'last seen just now'
+      : `last seen ${mins} min ago`
+  }
+
+  // After 60 minutes, show today's time
+  const time = then.toLocaleTimeString('en-IN', {
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    hour12: true
   })
 
-  const startOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  )
+  const isToday = then.toDateString() === now.toDateString()
 
-  const startOfYesterday = new Date(
-    startOfToday - 86400000
-  )
-
-  if (then >= startOfToday) {
+  if (isToday) {
     return `last seen today at ${time}`
   }
 
-  if (then >= startOfYesterday) {
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  if (then.toDateString() === yesterday.toDateString()) {
     return `last seen yesterday at ${time}`
   }
 
-  return `last seen ${then.toLocaleDateString()}`
+  return `last seen ${then.toLocaleDateString('en-IN')}`
 }
 
 export default function ChatPage({ id }) {
@@ -234,7 +238,9 @@ export default function ChatPage({ id }) {
         )
 
         if (markReadResponse.ok && !cancelled) {
+          // Refresh the message list and notification badge immediately.
           window.dispatchEvent(new Event('messagesUpdated'))
+          window.dispatchEvent(new Event('notificationsUpdated'))
         }
       } catch (error) {
         console.error('Chat loading error:', error)
@@ -292,7 +298,7 @@ export default function ChatPage({ id }) {
         const data = await response.json()
 
         if (!cancelled) {
-          setIsBlocked(Boolean(data))
+          setIsBlocked(Boolean(data.blockedEitherWay))
         }
       } catch (error) {
         console.error('Block status error:', error)
@@ -724,25 +730,55 @@ export default function ChatPage({ id }) {
 
   // Delete is a UI placeholder until backend support is added.
   const handleDeleteConversation = async () => {
+    setMenuOpen(false)
+
     const confirmed = await popup.confirm({
       title: 'Delete Conversation?',
       message:
-        'This option is not connected yet. Conversation deletion will be implemented with the backend.',
-      confirmText: 'Got it',
+        'This conversation will be removed from your account. The other user will keep their chat history.',
+      confirmText: 'Delete Conversation',
       cancelText: 'Cancel',
-      type: 'info'
+      type: 'danger'
     })
 
-    if (confirmed) {
+    if (!confirmed) return
+
+    try {
+      const token = localStorage.getItem('dm_token')
+
+      if (!token) {
+        throw new Error('Please login again.')
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/messages/conversations/${id}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(errorText || 'Failed to delete conversation.')
+      }
+
+      window.dispatchEvent(new Event('messagesUpdated'))
+      window.dispatchEvent(new Event('notificationsUpdated'))
+
+      popup.toast('Conversation deleted successfully.', 'success')
+      navigate('/messages')
+    } catch (error) {
+      console.error('Delete conversation error:', error)
+
       popup.toast(
-        'Conversation deletion will be available after backend implementation.',
-        'info'
+        error.message || 'Unable to delete conversation.',
+        'error'
       )
     }
-
-    setMenuOpen(false)
   }
-
   const statusText = !presence.visible
     ? ''
     : partnerTyping

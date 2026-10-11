@@ -60,6 +60,7 @@ export default function UserProfilePage({ own }) {
 
   const [isBlocked, setIsBlocked] = useState(false)
   const [blockLoading, setBlockLoading] = useState(false)
+  const [blockedByMe, setBlockedByMe] = useState(false)
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
@@ -176,6 +177,12 @@ export default function UserProfilePage({ own }) {
         if (cancelled) return
 
         setProfile(backendProfile)
+        // Refresh the viewer's navbar after a successful profile load.
+        if (!own && Number(targetId) !== Number(userId)) {
+          window.dispatchEvent(
+            new Event('notificationsUpdated')
+          )
+        }
 
         if (own) {
           setMe(previous => ({
@@ -233,7 +240,10 @@ export default function UserProfilePage({ own }) {
 
         const data = await response.json()
 
-        if (!cancelled) setIsBlocked(Boolean(data))
+        if (!cancelled) {
+          setIsBlocked(Boolean(data.blockedEitherWay))
+          setBlockedByMe(Boolean(data.blockedByMe))
+        }
       } catch (err) {
         console.error('Block status error:', err)
       }
@@ -248,9 +258,14 @@ export default function UserProfilePage({ own }) {
 
   // Block or unblock user.
   const handleBlockToggle = async () => {
-    if (!id || !token || blockLoading) return
+  if (!id || !token || blockLoading) return
 
-    const currentlyBlocked = isBlocked
+  // A blocked person cannot unblock someone else's block.
+  if (isBlocked && !blockedByMe) return
+
+  const currentlyBlocked = blockedByMe
+
+  // Keep the rest of your existing confirmation and API logic.
 
     const confirmed = await popup.confirm({
       title: currentlyBlocked ? 'Unblock this user?' : 'Block this user?',
@@ -549,22 +564,32 @@ export default function UserProfilePage({ own }) {
                       <button
                         type="button"
                         onClick={() => {
+                          if (isBlocked && !blockedByMe) return
                           setMenuOpen(false)
                           handleBlockToggle()
                         }}
-                        disabled={blockLoading}
+                        disabled={blockLoading || (isBlocked && !blockedByMe)}
                         style={{
                           ...menuItemStyle,
                           color: '#dc2626',
-                          opacity: blockLoading ? 0.6 : 1
+                          opacity:
+                            blockLoading || (isBlocked && !blockedByMe)
+                              ? 0.6
+                              : 1
                         }}
                       >
                         <Ban size={16} />
                         {blockLoading
                           ? 'Please wait...'
-                          : isBlocked
+                          : blockedByMe
                             ? 'Unblock User'
-                            : 'Block User'}
+                            : isBlocked
+                              ? 'You Are Blocked'
+                              : 'Block User'}
+
+                        {(!isBlocked || blockedByMe) && (
+                          <ChevronRight size={16} />
+                        )}
                       </button>
                     </>
                   )}
@@ -736,37 +761,64 @@ export default function UserProfilePage({ own }) {
           ) : (
             <>
               {isBlocked && (
-                <button className="qa soft" disabled title="You are blocked">
+  <button
+    className="qa soft"
+    disabled
+    style={{
+      display: 'flex',
+      flexDirection: 'row',
+      justifyContent: 'flex-start',
+      alignItems: 'center',
+      gap: '12px',
+      paddingLeft: '20px',
+      textAlign: 'left',
+      cursor: 'not-allowed'
+    }}
+  >
+    <Ban size={20} />
+    <span>You Are Blocked</span>
+  </button>
+)}
+
+<button
+  className="qa blue"
+  onClick={message}
+  disabled={isBlocked}
+  title={
+    isBlocked
+      ? 'Messaging is disabled because this user is blocked'
+      : 'Send message'
+  }
+  style={{
+    display: 'flex',
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    alignItems: 'center',
+    gap: '12px',
+    paddingLeft: '20px',
+    textAlign: 'left',
+    cursor: isBlocked ? 'not-allowed' : 'pointer'
+  }}
+>
+  <MessageCircle size={20} />
+  <span>{isBlocked ? 'Messaging Blocked' : 'Send Message'}</span>
+</button>
+
+              {!isBlocked || blockedByMe ? (
+                <button
+                  className="qa red"
+                  onClick={handleBlockToggle}
+                  disabled={blockLoading}
+                >
                   <Ban size={20} />
-                  You are Blocked
+                  {blockLoading
+                    ? 'Please wait...'
+                    : blockedByMe
+                      ? 'Unblock User'
+                      : 'Block User'}
                   <ChevronRight size={18} />
                 </button>
-              )}
-
-              <button
-                className="qa blue"
-                onClick={message}
-                disabled={isBlocked}
-                title={isBlocked ? 'Messaging is disabled because this user is blocked' : 'Send message'}
-              >
-                <MessageCircle size={20} />
-                {isBlocked ? 'Messaging Blocked' : 'Send Message'}
-                <ChevronRight size={18} />
-              </button>
-
-              <button
-                className="qa red"
-                onClick={handleBlockToggle}
-                disabled={blockLoading}
-              >
-                <Ban size={20} />
-                {blockLoading
-                  ? 'Please wait...'
-                  : isBlocked
-                    ? 'Unblock User'
-                    : 'Block User'}
-                <ChevronRight size={18} />
-              </button>
+              ) : null}
             </>
           )}
         </section>

@@ -1,40 +1,52 @@
+
 import { useEffect, useRef, useState } from 'react'
 import { Client } from '@stomp/stompjs'
 import API_BASE_URL from '../api/api'
 
-// Returns { [userId]: true } only for users who are really online right now.
-// Uses the existing backend websocket (/app/presence.check -> /user/queue/presence).
-// No backend change needed.
 export default function usePresence(userIds) {
-
   const [onlineMap, setOnlineMap] = useState({})
   const clientRef = useRef(null)
   const idsRef = useRef([])
 
-  const key = (userIds || []).filter(Boolean).join(',')
+  // Normalize IDs so strings and numbers match consistently.
+  const key = [...new Set(
+    (userIds || [])
+      .filter(id => id !== null && id !== undefined && id !== '')
+      .map(id => String(id))
+  )].join(',')
 
   const askAll = () => {
-    const c = clientRef.current
-    if (!c || !c.connected) return
+    const client = clientRef.current
+
+    if (!client || !client.connected) return
+
     idsRef.current.forEach(id => {
-      c.publish({
+      const userId = Number(id)
+
+      if (!Number.isFinite(userId)) return
+
+      client.publish({
         destination: '/app/presence.check',
-        body: JSON.stringify({ otherUserId: Number(id) })
+        body: JSON.stringify({
+          otherUserId: userId
+        })
       })
     })
   }
 
-  // keep latest ids and re-check whenever the list changes
+  // Keep the current user IDs and check their status when the list changes.
   useEffect(() => {
     idsRef.current = key ? key.split(',') : []
+
     setOnlineMap({})
+
     askAll()
   }, [key])
 
-  // one socket + refresh every 30s
+  // Maintain one WebSocket connection for this hook instance.
   useEffect(() => {
-
     const token = localStorage.getItem('dm_token')
+
     if (!token) return
 
     const base = API_BASE_URL.replace(/\/api\/?$/, '')
@@ -42,29 +54,71 @@ export default function usePresence(userIds) {
 
     const client = new Client({
       brokerURL: wsUrl,
-      connectHeaders: { Authorization: `Bearer ${token}` },
+
+      connectHeaders: {
+        Authorization: `Bearer ${token}`
+      },
+
       reconnectDelay: 3000,
+
       onConnect: () => {
         client.subscribe('/user/queue/presence', frame => {
-          const p = JSON.parse(frame.body)
-          setOnlineMap(prev => ({
-            ...prev,
-            [p.userId]: !!p.online && p.visible !== false
-          }))
+          try {
+            const presence = JSON.parse(frame.body)
+
+            if (
+              presence.userId === null ||
+              presence.userId === undefined
+            ) {
+              return
+            }
+
+            const userId = String(presence.userId)
+            const isOnline =
+              !!presence.online &&
+              presence.visible !== false
+
+            setOnlineMap(prev => ({
+              ...prev,
+              [userId]: isOnline
+            }))
+          } catch (error) {
+            console.error(
+              'Failed to parse presence response:',
+              error
+            )
+          }
         })
+
+        // Check all currently displayed users after connecting.
         askAll()
+      },
+
+      onStompError: frame => {
+        console.error(
+          'Presence WebSocket error:',
+          frame.headers?.message || frame.body
+        )
+      },
+
+      onWebSocketError: error => {
+        console.error('Presence WebSocket connection error:', error)
       }
     })
 
-    client.activate()
     clientRef.current = client
+    client.activate()
 
-    const timer = setInterval(askAll, 30000)
+    const timer = setInterval(() => {
+      askAll()
+    }, 30000)
 
     return () => {
       clearInterval(timer)
-      client.deactivate()
+
       clientRef.current = null
+
+      client.deactivate()
     }
   }, [])
 

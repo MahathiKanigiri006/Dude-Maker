@@ -50,7 +50,7 @@ export default function Avatar({ u, size = 44, online }) {
         flex: `0 0 ${size}px`,
         display: 'inline-flex',
         position: 'relative',
-        overflow: 'hidden',
+        overflow: 'visible',
         boxSizing: 'border-box',
         borderRadius: '50%',
         alignItems: 'center',

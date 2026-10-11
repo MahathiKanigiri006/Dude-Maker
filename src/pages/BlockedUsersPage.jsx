@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Ban,
   ShieldCheck,
@@ -7,7 +7,9 @@ import {
   SlidersHorizontal,
   MapPin,
   MoreVertical,
-  ArrowRight
+  ArrowRight,
+  Eye,
+  UserRoundX
 } from 'lucide-react'
 
 import { API_BASE_URL } from '../api/api'
@@ -19,15 +21,22 @@ export default function BlockedUsersPage() {
   const [q, setQ] = useState('')
   const [loading, setLoading] = useState(true)
   const [unblockingId, setUnblockingId] = useState(null)
+  const [openMenuId, setOpenMenuId] = useState(null)
+
+  const navigate = useNavigate()
 
   useEffect(() => {
     loadBlockedUsers()
   }, [])
 
-  // Load blocked users from the backend
+  // Load users blocked by the currently authenticated user.
   async function loadBlockedUsers() {
     try {
       const token = localStorage.getItem('dm_token')
+
+      if (!token) {
+        throw new Error('Please log in again.')
+      }
 
       const response = await fetch(`${API_BASE_URL}/blocks`, {
         headers: {
@@ -61,17 +70,25 @@ export default function BlockedUsersPage() {
       setBlocked(users)
     } catch (error) {
       console.error('Error loading blocked users:', error)
+
       popup.toast(
         error.message || 'Unable to load blocked users.',
         'error'
       )
+
       setBlocked([])
     } finally {
       setLoading(false)
     }
   }
 
-  // Ask for confirmation before unblocking
+  // Open the selected user's profile.
+  function viewProfile(userId) {
+    setOpenMenuId(null)
+    navigate(`/user/${userId}`)
+  }
+
+  // Confirm and remove a user from the current user's blocked list.
   async function unblockUser(userId) {
     if (unblockingId !== null) return
 
@@ -81,18 +98,24 @@ export default function BlockedUsersPage() {
 
     if (!user) return
 
+    setOpenMenuId(null)
+
     const confirmed = await popup.confirm({
-      title: 'Unblock this user?',
+      title: 'Remove from Blocked?',
       message: `Are you sure you want to unblock ${user.name}? They will no longer appear in your blocked users list.`,
-      confirmText: 'Unblock User',
+      confirmText: 'Remove from Blocked',
       cancelText: 'Cancel',
       type: 'danger'
     })
 
-    // Do nothing if the user selects Cancel
     if (!confirmed) return
 
     const token = localStorage.getItem('dm_token')
+
+    if (!token) {
+      popup.toast('Please log in again.', 'error')
+      return
+    }
 
     setUnblockingId(userId)
 
@@ -108,10 +131,11 @@ export default function BlockedUsersPage() {
       )
 
       if (!response.ok) {
-        throw new Error('Failed to unblock user. Please try again.')
+        throw new Error(
+          'Failed to unblock user. Please try again.'
+        )
       }
 
-      // Remove the user from the list after backend success
       setBlocked(previous =>
         previous.filter(
           item => String(item.id) !== String(userId)
@@ -147,13 +171,8 @@ export default function BlockedUsersPage() {
       diffMs / (1000 * 60 * 60 * 24)
     )
 
-    if (diffDays <= 0) {
-      return 'today'
-    }
-
-    if (diffDays === 1) {
-      return '1 day ago'
-    }
+    if (diffDays <= 0) return 'today'
+    if (diffDays === 1) return '1 day ago'
 
     return `${diffDays} days ago`
   }
@@ -221,14 +240,12 @@ export default function BlockedUsersPage() {
         </div>
 
         <div className="blist">
-          {/* Loading */}
           {loading && (
             <p className="muted center-t">
               Loading blocked users...
             </p>
           )}
 
-          {/* Blocked users */}
           {!loading &&
             list.map(user => (
               <div
@@ -246,7 +263,7 @@ export default function BlockedUsersPage() {
                   </i>
                 </span>
 
-                <div>
+                <div className="blocked-user-info">
                   <b>{user.name}</b>
 
                   <small>
@@ -261,6 +278,7 @@ export default function BlockedUsersPage() {
                 </div>
 
                 <button
+                  type="button"
                   className="btn btn-outline sm"
                   onClick={() => unblockUser(user.id)}
                   disabled={unblockingId !== null}
@@ -270,14 +288,60 @@ export default function BlockedUsersPage() {
                     : 'Unblock'}
                 </button>
 
-                <MoreVertical
-                  size={18}
-                  color="#6b76a8"
-                />
+                <div className="blocked-user-menu">
+                  <button
+                    type="button"
+                    className="blocked-user-more"
+                    aria-label={`More options for ${user.name}`}
+                    aria-haspopup="menu"
+                    aria-expanded={
+                      String(openMenuId) === String(user.id)
+                    }
+                    disabled={unblockingId !== null}
+                    onClick={() =>
+                      setOpenMenuId(previous =>
+                        String(previous) === String(user.id)
+                          ? null
+                          : user.id
+                      )
+                    }
+                  >
+                    <MoreVertical
+                      size={18}
+                      color="#6b76a8"
+                    />
+                  </button>
+
+                  {String(openMenuId) === String(user.id) && (
+                    <div
+                      className="blocked-user-dropdown"
+                      role="menu"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => viewProfile(user.id)}
+                      >
+                        <Eye size={16} />
+                        View Profile
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="remove-block-option"
+                        disabled={unblockingId !== null}
+                        onClick={() => unblockUser(user.id)}
+                      >
+                        <UserRoundX size={16} />
+                        Remove from Blocked
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
 
-          {/* No blocked users */}
           {!loading &&
             !list.length &&
             !q && (
@@ -306,7 +370,6 @@ export default function BlockedUsersPage() {
               </div>
             )}
 
-          {/* Search returned no users */}
           {!loading &&
             !list.length &&
             q && (
@@ -316,6 +379,89 @@ export default function BlockedUsersPage() {
             )}
         </div>
       </section>
+
+      <style>{`
+        .blocked-user-menu {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .blocked-user-more {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 36px;
+          height: 36px;
+          padding: 0;
+          border: none;
+          border-radius: 9px;
+          background: transparent;
+          cursor: pointer;
+        }
+
+        .blocked-user-more:hover {
+          background: #eef2ff;
+        }
+
+        .blocked-user-more:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .blocked-user-dropdown {
+          position: absolute;
+          top: calc(100% + 6px);
+          right: 0;
+          z-index: 1000;
+          min-width: 210px;
+          padding: 6px;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          background: #ffffff;
+          box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+        }
+
+        .blocked-user-dropdown button {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          width: 100%;
+          padding: 11px 12px;
+          border: none;
+          border-radius: 8px;
+          background: transparent;
+          color: #172554;
+          text-align: left;
+          font: inherit;
+          font-size: 14px;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .blocked-user-dropdown button:hover {
+          background: #eef2ff;
+        }
+
+        .blocked-user-dropdown .remove-block-option {
+          color: #dc2626;
+        }
+
+        .blocked-user-dropdown .remove-block-option:hover {
+          background: #fff1f2;
+        }
+
+        .blocked-user-dropdown button:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .blocked-user-info {
+          min-width: 0;
+        }
+      `}</style>
     </>
   )
 }
