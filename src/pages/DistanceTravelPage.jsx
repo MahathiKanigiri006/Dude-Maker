@@ -70,12 +70,12 @@ export default function DistanceTravelPage() {
         let isBlocked = false
 
         if (blockResponse.ok) {
+          const blockData = await blockResponse.json()
 
-          const blockData =
-            await blockResponse.json()
-
-          isBlocked = Boolean(blockData)
-
+          isBlocked =
+            blockData === true ||
+            blockData?.blocked === true ||
+            blockData?.isBlocked === true
         }
 
 
