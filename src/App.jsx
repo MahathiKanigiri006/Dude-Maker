@@ -35,83 +35,43 @@ function AuthLayout() {
     </AppLayout>
   )
 }
-
 export default function App() {
   return (
-    <Routes>
-      {/* Public pages */}
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegistrationPage />} />
+    <>
+      <Popup />
 
-      {/* Protected pages */}
-      <Route element={<AuthLayout />}>
-        <Route
-          path="/profile-setup"
-          element={<ProfileSetupPage />}
-        />
+      <Routes>
+        {/* Public pages */}
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegistrationPage />} />
 
-        <Route
-          path="/home"
-          element={<HomePage />}
-        />
+        {/* Protected pages */}
+        <Route element={<AuthLayout />}>
+          <Route
+            path="/profile-setup"
+            element={<ProfileSetupPage />}
+          />
 
-        <Route
-          path="/nearby"
-          element={<NearbyUsersPage />}
-        />
+          <Route path="/home" element={<HomePage />} />
+          <Route path="/nearby" element={<NearbyUsersPage />} />
+          <Route
+            path="/distance/:id"
+            element={<DistanceTravelPage />}
+          />
+          <Route path="/user/:id" element={<UserProfilePage />} />
+          <Route path="/profile" element={<UserProfilePage own />} />
+          <Route path="/profile/edit" element={<EditProfilePage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/messages/:id" element={<MessagesPage />} />
+          <Route path="/blocked" element={<BlockedUsersPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
 
-        <Route
-          path="/distance/:id"
-          element={<DistanceTravelPage />}
-        />
-
-        <Route
-          path="/user/:id"
-          element={<UserProfilePage />}
-        />
-
-        <Route
-          path="/profile"
-          element={<UserProfilePage own />}
-        />
-
-        <Route
-          path="/profile/edit"
-          element={<EditProfilePage />}
-        />
-
-        <Route
-          path="/messages"
-          element={<MessagesPage />}
-        />
-
-        <Route
-          path="/messages/:id"
-          element={<MessagesPage />}
-        />
-
-        <Route
-          path="/blocked"
-          element={<BlockedUsersPage />}
-        />
-
-        <Route
-          path="/notifications"
-          element={<NotificationsPage />}
-        />
-
-        <Route
-          path="/settings"
-          element={<SettingsPage />}
-        />
-      </Route>
-
-      {/* Unknown route */}
-      <Route
-        path="*"
-        element={<Navigate to="/" replace />}
-      />
-    </Routes>
+        {/* Unknown route */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   )
 }

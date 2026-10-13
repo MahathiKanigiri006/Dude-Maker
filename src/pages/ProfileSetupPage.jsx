@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { popup } from '../components/Popup';
 import { Link, useNavigate } from 'react-router-dom'
 import {
   User,
@@ -294,7 +295,7 @@ const getCoordinates = async (location) => {
 
     if (!userId || !token) {
 
-      alert('Please login again.')
+      popup.toast('Please login again.', 'error');
 
       nav('/login')
 
@@ -303,9 +304,7 @@ const getCoordinates = async (location) => {
 
     if (!age) {
 
-      alert(
-        'Date of birth not found. Please register again.'
-      )
+      popup.toast('Date of birth not found. Please register again.', 'error');
 
       nav('/register')
 
@@ -510,9 +509,7 @@ const coordinates =
 
           // Profile is already created,
           // so don't fail the entire profile creation.
-          alert(
-            'Profile created, but profile image upload failed.'
-          )
+          popup.toast('Profile created, but profile image upload failed.', 'error');
         }
       }
 
@@ -585,9 +582,7 @@ const coordinates =
       // SUCCESS
       // ======================================================
 
-      alert(
-        'Profile created successfully!'
-      )
+      popup.toast('Profile created successfully!', 'success');
 
       nav('/home')
 
@@ -598,10 +593,10 @@ const coordinates =
         error
       )
 
-      alert(
-        error.message ||
-        'Something went wrong while creating your profile.'
-      )
+      popup.toast(
+  error.message || 'Something went wrong while creating your profile.',
+  'error'
+);
     }
   }
 

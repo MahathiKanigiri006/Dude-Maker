@@ -1,5 +1,6 @@
 
 import { useState } from 'react'
+import { popup } from '../components/Popup'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   User,
@@ -136,11 +137,16 @@ export default function RegistrationPage() {
       // Backend returned an error
       if (!response.ok) {
         throw new Error(
-          data.message || 'Registration failed'
+          data.message ||
+          data.detail ||
+          (response.status === 409
+            ? 'Email already registered'
+            : 'Registration failed')
         )
       }
 
       console.log('Registration successful:', data)
+      popup.toast('Account created successfully!', 'success')
 
       /*
        * Save JWT authentication information
@@ -215,18 +221,27 @@ export default function RegistrationPage() {
       nav('/profile-setup')
 
     } catch (error) {
+      console.error('Registration error:', error);
 
-      console.error('Registration error:', error)
+      const message =
+        error.message || 'Unable to connect to the server';
 
-      setServerError(
-        error.message ||
-        'Unable to connect to the server'
-      )
+      setServerError('');
 
+      if (
+        message.toLowerCase().includes('already exists') ||
+        message.toLowerCase().includes('already registered') ||
+        message.toLowerCase().includes('email already')
+      ) {
+        popup.toast(
+          'An account with this email already exists.',
+          'error'
+        );
+      } else {
+        popup.toast(message, 'error');
+      }
     } finally {
-
-      setLoading(false)
-
+      setLoading(false);
     }
   }
 
