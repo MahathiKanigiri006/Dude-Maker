@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { GoogleLogin } from '@react-oauth/google'
 
 import {
   Mail,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react'
 
 import { useLS, DEFAULT_ME } from '../data'
-import { Waves, Google } from '../components/Bits'
+import { Waves } from '../components/Bits'
 import API_BASE_URL from '../api/api'
 
 export default function LoginPage() {
@@ -31,6 +32,11 @@ export default function LoginPage() {
   const [show, setShow] = useState(false)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
+  const [googleCredential, setGoogleCredential] = useState('')
+  const [googleDob, setGoogleDob] = useState('')
+  const [googleTerms, setGoogleTerms] = useState(false)
+  const [showGoogleDetails, setShowGoogleDetails] = useState(false)
+
 
   const submit = async e => {
     e.preventDefault()
@@ -298,6 +304,188 @@ export default function LoginPage() {
     }
   }
 
+
+  const authenticateWithGoogle = async (credential, dob = '') => {
+    if (!credential) {
+      setErr('Google did not provide a credential. Please try again.')
+      return
+    }
+
+    setErr('')
+    setLoading(true)
+
+    try {
+      const body = { credential }
+      if (dob) {
+        body.dob = dob
+        body.termsAccepted = true
+      }
+
+      const response = await fetch(`${API_BASE_URL}/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+
+      const responseText = await response.text()
+      let data = {}
+
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText)
+        } catch {
+          throw new Error('Invalid response from the server.')
+        }
+      }
+
+      if (response.status === 428) {
+        setGoogleCredential(credential)
+        setShowGoogleDetails(true)
+        return
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error ||
+          `Google login failed (${response.status}).`
+        )
+      }
+
+      if (!data.token || !data.userId || !data.email) {
+        throw new Error('The server response is missing login information.')
+      }
+
+      const profileResponse = await fetch(
+        `${API_BASE_URL}/profiles/${data.userId}`,
+        {
+          headers: { Authorization: `Bearer ${data.token}` }
+        }
+      )
+
+      const profileText = await profileResponse.text()
+      let profile = {}
+
+      if (profileText) {
+        try {
+          profile = JSON.parse(profileText)
+        } catch {
+          profile = {}
+        }
+      }
+
+      if (profileResponse.ok) {
+        let interests = []
+
+        if (Array.isArray(profile.interests)) {
+          interests = profile.interests
+        } else if (profile.interests) {
+          try {
+            const parsed = JSON.parse(profile.interests)
+            if (Array.isArray(parsed)) interests = parsed
+          } catch {
+            interests = []
+          }
+        }
+
+        localStorage.setItem('dm_token', data.token)
+        localStorage.setItem('dm_user_id', String(data.userId))
+        localStorage.setItem('dm_email', data.email)
+
+        setAuth({
+          email: data.email,
+          userId: data.userId,
+          token: data.token
+        })
+
+        localStorage.removeItem('dm_me')
+
+        setMe({
+          ...DEFAULT_ME,
+          id: data.userId,
+          userId: data.userId,
+          email: data.email,
+          name: profile.displayName || data.email.split('@')[0],
+          age: profile.age || '',
+          gender: profile.gender || '',
+          college: profile.college || 'College Student',
+          location: profile.locationText || '',
+          about: profile.aboutMe || '',
+          interests,
+          photo: profile.profileImageUrl || ''
+        })
+
+        setShowGoogleDetails(false)
+        nav('/home')
+        return
+      }
+
+      if (profileResponse.status === 404) {
+        if (!dob) {
+          setGoogleCredential(credential)
+          setShowGoogleDetails(true)
+          return
+        }
+
+        localStorage.setItem('dm_token', data.token)
+        localStorage.setItem('dm_user_id', String(data.userId))
+        localStorage.setItem('dm_email', data.email)
+        localStorage.setItem(
+          'dm_account',
+          JSON.stringify({ email: data.email, dob })
+        )
+
+        setAuth({
+          email: data.email,
+          userId: data.userId,
+          token: data.token
+        })
+
+        setMe({
+          ...DEFAULT_ME,
+          id: data.userId,
+          userId: data.userId,
+          email: data.email,
+          name: data.email.split('@')[0].replace(
+            /^./, character => character.toUpperCase()
+          )
+        })
+
+        setShowGoogleDetails(false)
+        nav('/profile-setup')
+        return
+      }
+
+      throw new Error(
+        profile.message ||
+        `Unable to check your profile (${profileResponse.status}).`
+      )
+    } catch (error) {
+      console.error('Google login error:', error)
+      setErr(error.message || 'Google login failed. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const submitGoogleDetails = async () => {
+    if (!googleDob) {
+      setErr('Please enter your date of birth.')
+      return
+    }
+
+    if (googleDob >= new Date().toISOString().slice(0, 10)) {
+      setErr('Please enter a date of birth before today.')
+      return
+    }
+
+    if (!googleTerms) {
+      setErr('Please accept the Terms & Conditions and Privacy Policy.')
+      return
+    }
+
+    await authenticateWithGoogle(googleCredential, googleDob)
+  }
+
   return (
     <div className="auth">
 
@@ -515,23 +703,64 @@ export default function LoginPage() {
           <span>OR</span>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-outline btn-block btn-lg gbtn"
-          onClick={() => {
+        <div className="google-login-area">
+          <GoogleLogin
+            onSuccess={(result) => authenticateWithGoogle(result.credential)}
+            onError={() => setErr('Google sign-in failed. Please try again.')}
+            useOneTap={false}
+          />
+        </div>
 
-            setErr(
-              'Google login is not connected to the backend yet.'
-            )
+        {showGoogleDetails && (
+          <div
+            style={{
+              marginTop: '16px',
+              padding: '16px',
+              border: '1px solid #ddd',
+              borderRadius: '12px',
+              textAlign: 'left'
+            }}
+          >
+            <h3 style={{ marginTop: 0 }}>Complete your account</h3>
+            <p>Please provide your date of birth and accept our terms.</p>
 
-          }}
-        >
+            <label htmlFor="google-dob">Date of birth</label>
+            <input
+              id="google-dob"
+              type="date"
+              value={googleDob}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(event) => setGoogleDob(event.target.value)}
+              required
+              style={{
+                display: 'block',
+                width: '100%',
+                boxSizing: 'border-box',
+                margin: '8px 0 14px',
+                padding: '10px'
+              }}
+            />
 
-          <Google />
+            <label style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+              <input
+                type="checkbox"
+                checked={googleTerms}
+                onChange={(event) => setGoogleTerms(event.target.checked)}
+              />
+              <span>I accept the Terms &amp; Conditions and Privacy Policy.</span>
+            </label>
 
-          Continue with Google
-
-        </button>
+            <button
+              type="button"
+              className="btn btn-block btn-lg"
+              disabled={loading}
+              onClick={submitGoogleDetails}
+              style={{ marginTop: '14px' }}
+            >
+              {loading ? 'Please wait...' : 'Continue'}
+            </button>
+          </div>
+        )}
 
         <p className="switch">
 
