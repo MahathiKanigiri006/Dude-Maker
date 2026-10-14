@@ -1,32 +1,32 @@
+
 package com.dudemaker.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "login_activity")
+@Table(name = "login_activities")
 public class LoginActivity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
-    @Column(name = "device_name")
-    private String deviceName;
+    @Column(name = "login_method", nullable = false)
+    private String loginMethod;
 
-    @Column(name = "browser")
-    private String browser;
+    @Column(name = "device_info")
+    private String deviceInfo;
 
-    @Column(name = "location")
-    private String location;
+    @Column(name = "ip_address")
+    private String ipAddress;
 
-    @Column(name = "login_time")
+    @Column(name = "login_time", nullable = false)
     private LocalDateTime loginTime;
-    
+
     @PrePersist
     protected void onCreate() {
         if (loginTime == null) {
@@ -38,40 +38,36 @@ public class LoginActivity {
         return id;
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public Long getUserId() {
+        return userId;
     }
 
-    public User getUser() {
-        return user;
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
-    public void setUser(User user) {
-        this.user = user;
+    public String getLoginMethod() {
+        return loginMethod;
     }
 
-    public String getDeviceName() {
-        return deviceName;
+    public void setLoginMethod(String loginMethod) {
+        this.loginMethod = loginMethod;
     }
 
-    public void setDeviceName(String deviceName) {
-        this.deviceName = deviceName;
+    public String getDeviceInfo() {
+        return deviceInfo;
     }
 
-    public String getBrowser() {
-        return browser;
+    public void setDeviceInfo(String deviceInfo) {
+        this.deviceInfo = deviceInfo;
     }
 
-    public void setBrowser(String browser) {
-        this.browser = browser;
+    public String getIpAddress() {
+        return ipAddress;
     }
 
-    public String getLocation() {
-        return location;
-    }
-
-    public void setLocation(String location) {
-        this.location = location;
+    public void setIpAddress(String ipAddress) {
+        this.ipAddress = ipAddress;
     }
 
     public LocalDateTime getLoginTime() {

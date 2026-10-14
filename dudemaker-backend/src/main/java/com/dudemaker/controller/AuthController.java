@@ -1,30 +1,23 @@
 package com.dudemaker.controller;
-
 import com.dudemaker.dto.AuthResponse;
-import com.dudemaker.dto.GoogleAuthRequest;
 import com.dudemaker.dto.LoginRequest;
 import com.dudemaker.dto.RegisterRequest;
 import com.dudemaker.service.AuthService;
-import com.dudemaker.service.GoogleAuthService;
 
 import jakarta.validation.Valid;
-
+import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.dudemaker.dto.GoogleLoginRequest;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
     private final AuthService authService;
-    private final GoogleAuthService googleAuthService;
 
-    public AuthController(
-            AuthService authService,
-            GoogleAuthService googleAuthService) {
-
+    public AuthController(AuthService authService) {
         this.authService = authService;
-        this.googleAuthService = googleAuthService;
     }
 
     @PostMapping("/register")
@@ -32,6 +25,15 @@ public class AuthController {
             @Valid @RequestBody RegisterRequest request) {
 
         AuthResponse response = authService.register(request);
+
+        return ResponseEntity.ok(response);
+    }
+    @PostMapping("/google")
+    public ResponseEntity<AuthResponse> googleLogin(
+            @RequestBody GoogleLoginRequest request) {
+
+        AuthResponse response = authService.googleLogin(request);
+
         return ResponseEntity.ok(response);
     }
 
@@ -40,14 +42,20 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request) {
 
         AuthResponse response = authService.login(request);
+
         return ResponseEntity.ok(response);
     }
+    @PutMapping("/change-password")
+    public ResponseEntity<String> changePassword(
+            @RequestBody com.dudemaker.dto.ChangePasswordRequest request,
+            Authentication authentication) {
 
-    @PostMapping("/google")
-    public ResponseEntity<AuthResponse> googleLogin(
-            @RequestBody GoogleAuthRequest request) {
+        authService.changePassword(
+                authentication,
+                request.getCurrentPassword(),
+                request.getNewPassword()
+        );
 
-        AuthResponse response = googleAuthService.login(request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok("Password changed successfully.");
     }
 }

@@ -1,8 +1,9 @@
+
 package com.dudemaker.dto;
 
 import java.time.LocalDate;
 
-public class GoogleAuthRequest {
+public class GoogleLoginRequest {
 
     private String credential;
     private LocalDate dob;

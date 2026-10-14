@@ -1,6 +1,7 @@
+
 package com.dudemaker.dto;
 
-import java.math.BigDecimal;
+import java.time.LocalDate;
 
 public class ProfileResponse {
 
@@ -8,6 +9,7 @@ public class ProfileResponse {
     private Long userId;
     private String displayName;
     private Integer age;
+    private LocalDate dob;
     private String gender;
     private String college;
     private String locationText;
@@ -24,6 +26,7 @@ public class ProfileResponse {
             Long userId,
             String displayName,
             Integer age,
+            LocalDate dob,
             String gender,
             String college,
             String locationText,
@@ -36,6 +39,7 @@ public class ProfileResponse {
         this.userId = userId;
         this.displayName = displayName;
         this.age = age;
+        this.dob = dob;
         this.gender = gender;
         this.college = college;
         this.locationText = locationText;
@@ -59,6 +63,10 @@ public class ProfileResponse {
 
     public Integer getAge() {
         return age;
+    }
+
+    public LocalDate getDob() {
+        return dob;
     }
 
     public String getGender() {

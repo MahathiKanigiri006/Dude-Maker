@@ -30,7 +30,6 @@ function AuthLayout() {
   return (
     <AppLayout>
       <PresenceConnector />
-      <Popup />
       <Outlet />
     </AppLayout>
   )

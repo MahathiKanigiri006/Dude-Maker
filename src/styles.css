@@ -650,6 +650,123 @@ h1{font-size:clamp(24px,3vw,32px);font-weight:800}
     transform: scale(1);
   }
 }
+
+.password-form {
+  margin: 12px 0 20px;
+  padding: 24px;
+  border: 1px solid #e0e7ff;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.password-form h4 {
+  margin: 0 0 6px;
+  color: #172554;
+  font-size: 18px;
+}
+
+.password-form > .sub {
+  margin: 0 0 22px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.password-field {
+  margin-bottom: 18px;
+}
+
+.password-field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.password-input-wrap {
+  display: flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.password-input-wrap:focus-within {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.password-input-wrap input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #172554;
+  font-size: 14px;
+}
+
+.password-eye {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 6px;
+  padding: 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.password-eye:hover {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.password-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.password-actions button {
+  min-height: 40px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.password-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.password-cancel {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+}
+
+.password-cancel:hover {
+  background: #f8fafc;
+}
+
+.notification-time {
+  display: block;
+  margin-top: 5px;
+  color: #8b91a7;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+
 /* mobile */
 @media (max-width:640px){
   .lp-head{padding:12px 16px}.lp-logo{height:54px}.lp-actions{gap:8px}.lp-actions .btn{padding:9px 18px;font-size:14px}

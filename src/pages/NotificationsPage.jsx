@@ -36,6 +36,44 @@ const TABS = [
   ['msg', 'Messages'],
   ['act', 'Activity']
 ]
+const formatNotificationTime = value => {
+  if (!value) return ''
+
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) return ''
+
+  const now = new Date()
+
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+
+  const isYesterday =
+    date.getFullYear() === yesterday.getFullYear() &&
+    date.getMonth() === yesterday.getMonth() &&
+    date.getDate() === yesterday.getDate()
+
+  const time = date.toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  })
+
+  if (isToday) return `Today, ${time}`
+  if (isYesterday) return `Yesterday, ${time}`
+
+  const dateText = date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short'
+  })
+
+  return `${dateText}, ${time}`
+}
 
 
 // ==========================================================
@@ -200,6 +238,20 @@ export default function NotificationsPage() {
                     : n.title || 'Notification',
 
               text: n.message || '',
+              createdAt:
+              n.createdAt ??
+              n.created_at ??
+              n.timestamp ??
+              n.createdDate ??
+              null,
+
+            time: formatNotificationTime(
+              n.createdAt ??
+              n.created_at ??
+              n.timestamp ??
+              n.createdDate ??
+              null
+            ),
 
               userId: n.actorUser?.id || null,
 
@@ -760,7 +812,6 @@ setItems(formatted)
 
 
                   <div>
-
                     <b>
                       {item.title}
                     </b>
@@ -769,6 +820,11 @@ setItems(formatted)
                       {item.text}
                     </small>
 
+                    {item.time && (
+                      <small className="notification-time">
+                        {item.time}
+                      </small>
+                    )}
                   </div>
 
 

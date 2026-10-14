@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState , useEffect} from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   User,
@@ -20,7 +20,6 @@ import { useLS, DEFAULT_ME, INTERESTS } from '../data'
 import Avatar from '../components/Avatar'
 import { Pill } from '../components/Bits'
 import API_BASE_URL from '../api/api'
-
 async function getCoordinates(location) {
   const searchLocation = `${location.trim()}, India`
   const url =
@@ -30,7 +29,6 @@ async function getCoordinates(location) {
     `&countrycodes=in` +
     `&addressdetails=1` +
     `&q=${encodeURIComponent(searchLocation)}`
-
   const response = await fetch(url, {
     method: 'GET',
     cache: 'no-store',
@@ -38,22 +36,17 @@ async function getCoordinates(location) {
       Accept: 'application/json'
     }
   })
-
   if (!response.ok) {
     throw new Error('Unable to find location.')
   }
-
   const results = await response.json()
-
   if (!results.length) {
     throw new Error(
       `Location "${location}" not found. Please enter a valid Indian city or location.`
     )
   }
-
   const latitude = Number(results[0].lat)
   const longitude = Number(results[0].lon)
-
   if (
     !Number.isFinite(latitude) ||
     !Number.isFinite(longitude)
@@ -62,44 +55,133 @@ async function getCoordinates(location) {
       `Invalid coordinates received for "${location}".`
     )
   }
-
   console.log(`Location: ${location}`)
   console.log(`Coordinates: ${latitude}, ${longitude}`)
   console.log(`Matched place: ${results[0].display_name}`)
-
   return {
     latitude,
     longitude
   }
 }
+function calculateAge(dateOfBirth) {
+  if (!dateOfBirth) return ''
+
+  const birthDate = new Date(`${dateOfBirth}T00:00:00`)
+  if (Number.isNaN(birthDate.getTime())) return ''
+
+  const today = new Date()
+  let age = today.getFullYear() - birthDate.getFullYear()
+  const monthDifference = today.getMonth() - birthDate.getMonth()
+
+  if (
+    monthDifference < 0 ||
+    (monthDifference === 0 && today.getDate() < birthDate.getDate())
+  ) {
+    age -= 1
+  }
+
+  return age < 0 ? '' : age
+}
 
 export default function EditProfilePage() {
   const nav = useNavigate()
   const file = useRef()
-
+  const [dob, setDob] = useState('')
   const [me, setMe] = useLS('dm_me', DEFAULT_ME)
-
   const [f, setF] = useState({
     ...me,
     college: me.college || '',
     interests: me.interests || []
   })
-
   const [saving, setSaving] = useState(false)
   const [showSuccessPopup, setShowSuccessPopup] = useState(false)
+  useEffect(() => {
+    const userId = localStorage.getItem('dm_user_id')
+    const token = localStorage.getItem('dm_token')
 
+    if (!userId || !token) return
+
+    let cancelled = false
+
+    const loadProfile = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/profiles/${userId}`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        })
+
+        if (!response.ok) {
+          throw new Error('Could not load profile.')
+        }
+
+        const data = await response.json()
+        let loadedInterests = data.interests
+
+        if (typeof loadedInterests === 'string') {
+          try {
+            loadedInterests = JSON.parse(loadedInterests)
+          } catch {
+            loadedInterests = []
+          }
+        }
+
+        if (!Array.isArray(loadedInterests)) {
+          loadedInterests = []
+        }
+
+        if (cancelled) return
+
+        const loadedDob = data.dob || ''
+        setDob(loadedDob)
+        setF(previous => ({
+          ...previous,
+          name: data.displayName || previous.name,
+          age: data.age ?? calculateAge(loadedDob) ?? previous.age,
+          gender: data.gender || previous.gender,
+          college: data.college || '',
+          location: data.locationText || previous.location,
+          about: data.aboutMe || '',
+          interests: data.interests == null ? (previous.interests || []) : loadedInterests,
+          photo: previous.photo || data.profileImageUrl || ''
+        }))
+
+        setMe(previous => ({
+          ...previous,
+          id: userId,
+          userId,
+          dob: loadedDob,
+          age: data.age ?? calculateAge(loadedDob) ?? previous.age,
+          name: data.displayName || previous.name,
+          gender: data.gender || previous.gender,
+          college: data.college || '',
+          location: data.locationText || previous.location,
+          about: data.aboutMe || '',
+          interests: data.interests == null ? (previous.interests || []) : loadedInterests,
+          profileImageUrl: data.profileImageUrl || previous.profileImageUrl || '',
+          coverImageUrl: data.coverImageUrl || previous.coverImageUrl || ''
+        }))
+      } catch (error) {
+        console.error('Failed to load profile:', error)
+      }
+    }
+
+    loadProfile()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
   // FORM INPUT
   const set = k => e =>
     setF({
       ...f,
       [k]: e.target.value
     })
-
   // SELECT PROFILE PHOTO
   const photo = e => {
     const x = e.target.files[0]
     if (!x) return
-
     if (
       !/^image\/(jpeg|png)$/.test(x.type) ||
       x.size > 5 * 1024 * 1024
@@ -107,52 +189,47 @@ export default function EditProfilePage() {
       alert('Use a JPG or PNG under 5MB.')
       return
     }
-
     const r = new FileReader()
-
     r.onload = () => {
       setF(p => ({
         ...p,
         photo: r.result
       }))
     }
-
     r.readAsDataURL(x)
   }
-
   // SAVE PROFILE
   const save = async () => {
     if (!f.name || !f.name.trim()) {
       alert('Name is required.')
       return
     }
-
     const userId = localStorage.getItem('dm_user_id')
     const token = localStorage.getItem('dm_token')
-
     if (!userId || !token) {
       alert('Please login again.')
       nav('/login')
       return
     }
+    if (!dob) {
+      alert('Date of birth is required.')
+      return
+    }
 
-    const age = Math.min(
-      99,
-      Math.max(18, +f.age || 18)
-    )
+    const age = calculateAge(dob)
 
+    if (age === '' || age < 13 || age > 100) {
+      alert('Please enter a valid date of birth. You must be at least 13 years old.')
+      return
+    }
     setSaving(true)
-
     try {
       // GET COORDINATES FOR NEW LOCATION
       const location = f.location?.trim()
-
       if (!location) {
         throw new Error('Location is required.')
       }
-
       const coordinates = await getCoordinates(location)
-
       console.log('--------------------------------')
       console.log('PROFILE LOCATION UPDATE')
       console.log('User ID:', userId)
@@ -160,7 +237,6 @@ export default function EditProfilePage() {
       console.log('Latitude:', coordinates.latitude)
       console.log('Longitude:', coordinates.longitude)
       console.log('--------------------------------')
-
       // 1. UPDATE PROFILE INFORMATION
       const response = await fetch(
         `${API_BASE_URL}/profiles/${userId}`,
@@ -172,6 +248,7 @@ export default function EditProfilePage() {
           },
           body: JSON.stringify({
             displayName: f.name.trim(),
+            dob,
             age,
             gender: f.gender || '',
             college: f.college || '',
@@ -185,10 +262,8 @@ export default function EditProfilePage() {
           })
         }
       )
-
       const responseText = await response.text()
       let data = {}
-
       if (responseText) {
         try {
           data = JSON.parse(responseText)
@@ -199,7 +274,6 @@ export default function EditProfilePage() {
           )
         }
       }
-
       if (!response.ok) {
         throw new Error(
           data.message ||
@@ -207,13 +281,11 @@ export default function EditProfilePage() {
           `Profile update failed (${response.status})`
         )
       }
-
       // 2. UPLOAD NEW PROFILE IMAGE
       let uploadedImageUrl =
         data.profileImageUrl ||
         me.profileImageUrl ||
         ''
-
       // Only upload when a new Base64 image was selected.
       if (
         f.photo &&
@@ -221,19 +293,15 @@ export default function EditProfilePage() {
       ) {
         const imageResponse = await fetch(f.photo)
         const blob = await imageResponse.blob()
-
         const extension =
           blob.type === 'image/png' ? 'png' : 'jpg'
-
         const imageFile = new File(
           [blob],
           `profile.${extension}`,
           { type: blob.type }
         )
-
         const formData = new FormData()
         formData.append('image', imageFile)
-
         const uploadResponse = await fetch(
           `${API_BASE_URL}/profiles/${userId}/image`,
           {
@@ -244,27 +312,21 @@ export default function EditProfilePage() {
             body: formData
           }
         )
-
         const uploadText = await uploadResponse.text()
-
         if (!uploadResponse.ok) {
           throw new Error(
             uploadText || 'Profile image upload failed.'
           )
         }
-
         // The upload endpoint returns the new backend image URL.
         uploadedImageUrl = uploadText
-
         console.log(
           'Profile image uploaded:',
           uploadedImageUrl
         )
       }
-
       // 3. CONVERT INTERESTS
       let interests = []
-
       try {
         if (data.interests) {
           if (typeof data.interests === 'string') {
@@ -276,21 +338,21 @@ export default function EditProfilePage() {
       } catch {
         interests = f.interests || []
       }
-
       // 4. UPDATE LOCAL STORAGE
       setMe({
         ...me,
         id: userId,
         userId,
         name: data.displayName || f.name.trim(),
-        age: data.age || age,
+        dob: data.dob || dob,
+        age: data.age ?? age,
         gender: data.gender || f.gender,
         college: data.college || '',
         location: data.locationText || location,
         about: data.aboutMe || '',
         interests,
         profileImageUrl: uploadedImageUrl,
-        coverImageUrl: data.coverImageUrl || '',
+        coverImageUrl: data.coverImageUrl || me.coverImageUrl || '',
         photo:
           f.photo && f.photo.startsWith('data:image/')
             ? f.photo
@@ -298,12 +360,10 @@ export default function EditProfilePage() {
         latitude: coordinates.latitude,
         longitude: coordinates.longitude
       })
-
       // 5. SHOW SUCCESS POPUP
       setShowSuccessPopup(true)
     } catch (error) {
       console.error('Profile update error:', error)
-
       alert(
         error.message ||
         'Failed to update profile.'
@@ -312,15 +372,12 @@ export default function EditProfilePage() {
       setSaving(false)
     }
   }
-
   // GENDER ICON
   const G = f.gender === 'Female' ? Venus : Mars
-
   // AVAILABLE INTERESTS
   const avail = INTERESTS.filter(
     i => !f.interests.includes(i)
   )
-
   // UI
   return (
     <div className="edit-grid">
@@ -332,19 +389,16 @@ export default function EditProfilePage() {
               fill="#1673ff"
               color="#1673ff"
             />
-
             <div>
               <h1>
                 Edit{' '}
                 <span className="grad">Profile</span>
               </h1>
-
               <small className="muted">
                 Update your information to keep your profile fresh and attractive!
               </small>
             </div>
           </div>
-
           <div className="btns">
             <button
               className="btn btn-plain"
@@ -353,7 +407,6 @@ export default function EditProfilePage() {
             >
               Cancel
             </button>
-
             <button
               className="btn btn-primary"
               onClick={save}
@@ -363,23 +416,19 @@ export default function EditProfilePage() {
             </button>
           </div>
         </div>
-
         {/* PHOTOS */}
         <div className="edit-photos">
           <div>
             <label>Profile Photo</label>
-
             <div
               className="ep"
               onClick={() => file.current.click()}
             >
               <Avatar u={f} size={120} />
-
               <span className="cam">
                 <Camera size={16} />
               </span>
             </div>
-
             <input
               ref={file}
               type="file"
@@ -387,33 +436,27 @@ export default function EditProfilePage() {
               hidden
               onChange={photo}
             />
-
             <small className="muted center-t">
               Click to change your profile photo
             </small>
           </div>
-
           <div>
             <label>Cover Photo</label>
-
             <div className="cover-edit">
               <span className="btn-cover">
                 <Camera size={14} />
                 Change Cover
               </span>
             </div>
-
             <small className="muted center-t">
               Click to change your cover photo
             </small>
           </div>
         </div>
-
         {/* BASIC DETAILS */}
         <div className="form3">
           <div>
             <label>Full Name</label>
-
             <div className="field">
               <User size={17} />
               <input
@@ -422,28 +465,44 @@ export default function EditProfilePage() {
               />
             </div>
           </div>
-
+          <div>
+            <label>Date of Birth</label>
+            <div className="field">
+              <Calendar size={17} />
+              <input
+                type="date"
+                value={dob}
+                max={(() => { const today = new Date(); return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}` })()}
+                onChange={event => {
+                  const value = event.target.value
+                  setDob(value)
+                  setF(previous => ({
+                    ...previous,
+                    age: calculateAge(value)
+                  }))
+                }}
+                required
+              />
+            </div>
+          </div>
           <div>
             <label>Age</label>
-
             <div className="field">
               <Calendar size={17} />
               <input
                 type="number"
-                min="18"
-                max="99"
-                value={f.age || ''}
-                onChange={set('age')}
+                value={calculateAge(dob)}
+                readOnly
               />
             </div>
+            <small className="muted">
+              Age updates automatically from your date of birth.
+            </small>
           </div>
-
           <div>
             <label>Gender</label>
-
             <div className="field">
               <G size={17} />
-
               <select
                 value={f.gender || ''}
                 onChange={set('gender')}
@@ -462,12 +521,10 @@ export default function EditProfilePage() {
             </div>
           </div>
         </div>
-
         {/* COLLEGE + LOCATION */}
         <div className="form2">
           <div>
             <label>College / Education</label>
-
             <div className="field">
               <GraduationCap size={17} />
               <input
@@ -476,10 +533,8 @@ export default function EditProfilePage() {
               />
             </div>
           </div>
-
           <div>
             <label>Location</label>
-
             <div className="field">
               <MapPin size={17} />
               <input
@@ -489,10 +544,8 @@ export default function EditProfilePage() {
             </div>
           </div>
         </div>
-
         {/* ABOUT */}
         <label>About Me</label>
-
         <div className="field area sm">
           <FileText size={17} />
           <textarea
@@ -501,7 +554,6 @@ export default function EditProfilePage() {
             onChange={set('about')}
           />
         </div>
-
         <small className="count">
           {(f.about || '').length}/300
         </small>
@@ -514,7 +566,6 @@ export default function EditProfilePage() {
           />
           Interests
         </label>
-
         <div className="pills">
           {(f.interests || []).map((i, k) => (
             <Pill
@@ -531,11 +582,9 @@ export default function EditProfilePage() {
               }
             />
           ))}
-
           {avail.length > 0 && (
             <label className="add-int">
               <Plus size={16} />
-
               <select
                 value=""
                 onChange={e =>
@@ -550,7 +599,6 @@ export default function EditProfilePage() {
                 }
               >
                 <option value="">Add Interest</option>
-
                 {avail.map(i => (
                   <option key={i} value={i}>
                     {i}
@@ -561,7 +609,6 @@ export default function EditProfilePage() {
           )}
         </div>
       </section>
-
       {/* RIGHT SIDE */}
       <aside className="pcol">
         <section className="card pad prev">
@@ -572,9 +619,7 @@ export default function EditProfilePage() {
             />
             Profile Preview
           </h3>
-
           <div className="cover mini" />
-
           <div className="prev-body">
             <div className="prev-av">
               <Avatar
@@ -582,7 +627,6 @@ export default function EditProfilePage() {
                 size={84}
                 online
               />
-
               <b>
                 {f.name}
                 <BadgeCheck
@@ -590,31 +634,26 @@ export default function EditProfilePage() {
                   fill="#1673ff"
                   color="#fff"
                 />
-                , {f.age}
+                , {calculateAge(dob) === '' ? (f.age ?? '') : calculateAge(dob)}
               </b>
             </div>
-
             <div className="meta col">
               <span>
                 <G size={14} />
                 {f.gender}
               </span>
-
               <span>
                 <GraduationCap size={14} />
                 {f.college || '—'}
               </span>
-
               <span>
                 <MapPin size={14} />
                 {f.location || '—'}
               </span>
             </div>
-
             <p className="body">
               {f.about}
             </p>
-
             <div className="pills">
               {(f.interests || []).map((i, k) => (
                 <Pill
@@ -626,7 +665,6 @@ export default function EditProfilePage() {
             </div>
           </div>
         </section>
-
         <section className="card pad">
           <h3 className="ic-h">
             <Lightbulb
@@ -636,7 +674,6 @@ export default function EditProfilePage() {
             />
             Quick Tips
           </h3>
-
           <ul className="tips">
             {[
               'Use a clear and real photo',
@@ -652,7 +689,6 @@ export default function EditProfilePage() {
           </ul>
         </section>
       </aside>
-
       {/* SUCCESS POPUP */}
       {showSuccessPopup && (
         <div
@@ -665,15 +701,12 @@ export default function EditProfilePage() {
             <div className="profile-success-icon">
               ✓
             </div>
-
             <h2 id="profile-success-title">
               Profile edited successfully!
             </h2>
-
             <p>
               Your profile details have been updated.
             </p>
-
             <button
               type="button"
               className="btn btn-primary"

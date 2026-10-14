@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Bell,
   Eye,
+  EyeOff,
   MapPin,
   Navigation,
   CircleUser,
@@ -19,7 +20,7 @@ import {
   ChevronRight,
   KeyRound
 } from 'lucide-react'
-
+import { popup } from '../components/Popup'
 import API_BASE_URL from '../api/api'
 import { useLS, initSettings } from '../data'
 import { Toggle } from '../components/Bits'
@@ -64,7 +65,21 @@ export default function SettingsPage() {
   const [settingsMessage, setSettingsMessage] = useState('')
 
   const [showPasswordInfo, setShowPasswordInfo] = useState(false)
+
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
+
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+
+  const [passwordLoading, setPasswordLoading] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
+  const [loginActivities, setLoginActivities] = useState([])
+  const [activityLoading, setActivityLoading] = useState(false)
+  const [activityError, setActivityError] = useState('')
+  const [showAllActivities, setShowAllActivities] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
   // Load the authenticated user's settings from Spring Boot.
@@ -154,6 +169,62 @@ export default function SettingsPage() {
       window.removeEventListener('keydown', handleEscape)
     }
   }, [])
+
+  useEffect(() => {
+    if (!showActivity) return
+
+    let active = true
+
+    const loadLoginActivities = async () => {
+      setActivityLoading(true)
+      setActivityError('')
+
+      try {
+        const token = localStorage.getItem('dm_token')
+
+        if (!token) {
+          throw new Error('Please log in again.')
+        }
+
+        const response = await fetch(
+          `${API_BASE_URL}/login-activity`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        if (!response.ok) {
+          throw new Error(
+            `Could not load login activity (${response.status}).`
+          )
+        }
+
+        const data = await response.json()
+
+        if (active) {
+          setLoginActivities(Array.isArray(data) ? data : [])
+        }
+      } catch (error) {
+        if (active) {
+          setActivityError(
+            error.message || 'Could not load login activity.'
+          )
+        }
+      } finally {
+        if (active) setActivityLoading(false)
+      }
+    }
+
+    loadLoginActivities()
+
+    return () => {
+      active = false
+    }
+  }, [showActivity])
+
 
   // Save all preferences through the authenticated backend API.
   const updateSetting = useCallback(async (key, value) => {
@@ -258,6 +329,93 @@ export default function SettingsPage() {
   // Password changes will be implemented using a secure backend API.
   const handlePasswordClick = () => {
     setShowPasswordInfo(previous => !previous)
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmNewPassword('')
+  }
+  const handlePasswordChange = async event => {
+    event.preventDefault()
+
+    if (!currentPassword || !newPassword || !confirmNewPassword) {
+      popup.toast('Please fill in all password fields.', 'error')
+      return
+    }
+
+    if (newPassword.length < 8) {
+      popup.toast('New password must be at least 8 characters.', 'error')
+      return
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      popup.toast('New passwords do not match.', 'error')
+      return
+    }
+
+    if (currentPassword === newPassword) {
+      popup.toast('New password must differ from the current password.', 'error')
+      return
+    }
+
+    const token = localStorage.getItem('dm_token')
+
+    if (!token) {
+      popup.toast('Please log in again.', 'error')
+      return
+    }
+
+    setPasswordLoading(true)
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          currentPassword,
+          newPassword
+        })
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error(
+            'Session expired or authentication failed. Please log in again.'
+          )
+        }
+
+        const message = (
+          data.message ||
+          data.detail ||
+          data.errorMessage ||
+          ''
+        ).toString()
+
+        if (
+          message.toLowerCase().includes('current password') ||
+          message.toLowerCase().includes('password does not match')
+        ) {
+          throw new Error('Current password is incorrect.')
+        }
+
+        throw new Error(message || 'Could not change password.')
+      }
+
+
+      popup.toast('Password changed successfully.', 'success')
+
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmNewPassword('')
+      setShowPasswordInfo(false)
+    } catch (error) {
+      popup.toast(error.message || 'Could not change password.', 'error')
+    } finally {
+      setPasswordLoading(false)
+    }
   }
 
   // Logout only after the user confirms.
@@ -356,16 +514,97 @@ export default function SettingsPage() {
           }
         />
 
+
         {showPasswordInfo && (
-          <div className="activity" role="status">
-            <p>
-              Password changes are not connected to the backend yet.
+          <form
+            className="activity password-form"
+            onSubmit={handlePasswordChange}
+          >
+            <h4>Change Password</h4>
+            <p className="sub">
+              Verify your current password and choose a new one.
             </p>
-            <small>
-              Your account password has not been changed.
-            </small>
-          </div>
+
+            {[
+              {
+                id: 'currentPassword',
+                label: 'Current Password',
+                value: currentPassword,
+                setter: setCurrentPassword,
+                visible: showCurrentPassword,
+                toggle: () => setShowCurrentPassword(v => !v),
+                autoComplete: 'current-password'
+              },
+              {
+                id: 'newPassword',
+                label: 'New Password',
+                value: newPassword,
+                setter: setNewPassword,
+                visible: showNewPassword,
+                toggle: () => setShowNewPassword(v => !v),
+                autoComplete: 'new-password'
+              },
+              {
+                id: 'confirmNewPassword',
+                label: 'Confirm New Password',
+                value: confirmNewPassword,
+                setter: setConfirmNewPassword,
+                visible: showConfirmPassword,
+                toggle: () => setShowConfirmPassword(v => !v),
+                autoComplete: 'new-password'
+              }
+            ].map(field => (
+              <div className="password-field" key={field.id}>
+                <label htmlFor={field.id}>{field.label}</label>
+
+                <div className="password-input-wrap">
+                  <input
+                    id={field.id}
+                    type={field.visible ? 'text' : 'password'}
+                    autoComplete={field.autoComplete}
+                    value={field.value}
+                    onChange={event => field.setter(event.target.value)}
+                    minLength={field.id === 'currentPassword' ? undefined : 8}
+                    maxLength={72}
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    className="password-eye"
+                    onClick={field.toggle}
+                    aria-label={field.visible ? 'Hide password' : 'Show password'}
+                    aria-pressed={field.visible}
+                  >
+                    {field.visible
+                      ? <EyeOff size={19} />
+                      : <Eye size={19} />}
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            <div className="password-actions">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={passwordLoading}
+              >
+                {passwordLoading ? 'Updating...' : 'Update Password'}
+              </button>
+
+              <button
+                type="button"
+                className="password-cancel"
+                disabled={passwordLoading}
+                onClick={handlePasswordClick}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         )}
+
 
         <Row
           icon={Calendar}
@@ -502,15 +741,114 @@ export default function SettingsPage() {
           }
         />
 
+
+
+
         {showActivity && (
-          <div className="activity" role="status">
-            <p>Login activity is not available yet.</p>
-            <small>
-              Recent login details will appear here after backend
-              integration.
-            </small>
+          <div className="activity">
+            {activityLoading && (
+              <p role="status">Loading recent login activity...</p>
+            )}
+
+            {!activityLoading && activityError && (
+              <p className="err" role="alert">
+                {activityError}
+              </p>
+            )}
+
+            {!activityLoading &&
+              !activityError &&
+              loginActivities.length === 0 && (
+                <p>No login activity found yet.</p>
+              )}
+
+            {!activityLoading &&
+              !activityError &&
+              loginActivities
+                .slice(0, showAllActivities ? 20 : 2)
+                .map(activity => (
+                  <div
+                    key={activity.id}
+                    style={{
+                      padding: '12px 0',
+                      borderBottom: '1px solid #e5e7eb'
+                    }}
+                  >
+                    <b>
+                      {activity.loginMethod === 'GOOGLE'
+                        ? 'Google login'
+                        : 'Email login'}
+                    </b>
+
+                    <p style={{ margin: '6px 0' }}>
+                      Device: {(() => {
+                        const ua = activity.deviceInfo || ''
+
+                        const isAndroid = /Android/i.test(ua)
+                        const isIPhone = /iPhone/i.test(ua)
+                        const isIPad = /iPad/i.test(ua)
+                        const isMobile =
+                          /Mobile|Android|iPhone|iPod/i.test(ua)
+
+                        const device = isIPad
+                          ? 'iPad'
+                          : isIPhone
+                            ? 'iPhone'
+                            : isAndroid
+                              ? 'Android device'
+                              : isMobile
+                                ? 'Mobile device'
+                                : 'Desktop'
+
+                        const browser = /Edg/i.test(ua)
+                          ? 'Microsoft Edge'
+                          : /OPR|Opera/i.test(ua)
+                            ? 'Opera'
+                            : /CriOS/i.test(ua)
+                              ? 'Chrome'
+                              : /FxiOS|Firefox/i.test(ua)
+                                ? 'Firefox'
+                                : /Chrome/i.test(ua)
+                                  ? 'Google Chrome'
+                                  : /Safari/i.test(ua)
+                                    ? 'Safari'
+                                    : 'Unknown browser'
+
+                        return `${device} · ${browser}`
+                      })()}
+                    </p>
+
+                    <p style={{ margin: '6px 0' }}>
+                      IP address: {activity.ipAddress || 'Unavailable'}
+                    </p>
+
+                    <small>
+                      {activity.loginTime
+                        ? new Date(activity.loginTime).toLocaleString()
+                        : 'Time unavailable'}
+                    </small>
+                  </div>
+                ))}
+
+            {!activityLoading &&
+              !activityError &&
+              loginActivities.length > 2 && (
+                <button
+                  type="button"
+                  className="sl"
+                  onClick={() =>
+                    setShowAllActivities(previous => !previous)
+                  }
+                  style={{ marginTop: '12px' }}
+                >
+                  {showAllActivities ? 'Show less' : 'Show more'}
+                </button>
+              )}
           </div>
         )}
+
+
+
 
         <Row
           icon={CircleUser}

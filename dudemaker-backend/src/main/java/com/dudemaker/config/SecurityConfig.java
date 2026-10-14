@@ -48,17 +48,17 @@ public class SecurityConfig {
             )
 
             .authorizeHttpRequests(auth -> auth
-
-                .requestMatchers(
-                    "/",
-                    "/error",
-                    "/api/hello",
-                    "/api/auth/**",
-                    "/uploads/**",
-                    "/ws/**"
-                ).permitAll()
-
-                .anyRequest().authenticated()
+                    .requestMatchers(
+        "/",
+        "/error",
+        "/api/hello",
+        "/api/auth/register",
+        "/api/auth/login",
+        "/api/auth/google",
+        "/uploads/**",
+        "/ws/**"
+        ).permitAll()
+        .anyRequest().authenticated()
             )
 
             .addFilterBefore(

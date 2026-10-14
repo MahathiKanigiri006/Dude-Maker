@@ -193,31 +193,48 @@ public class PresenceService {
                 || blockedUserRepository.existsByBlockerAndBlocked(userB, userA);
     }
 
+
     // Return the target's status without exposing hidden last-seen data.
     public Map<String, Object> statusFor(Long viewerId, Long targetId) {
-        if (targetId == null || viewerId == null
-                || viewerId.equals(targetId)) {
-            return payload(targetId, false, null, false);
-        }
+        if (targetId == null || viewerId == null) {
+         return payload(targetId, false, null, false);
+     }
 
-        if (isBlockedEitherWay(viewerId, targetId)) {
-            return payload(targetId, false, null, false);
-        }
+     // Allow users to see their own actual connection status.
+     if (viewerId.equals(targetId)) {
+         boolean online = isOnline(targetId);
 
-        if (!isOnlineStatusVisible(targetId)) {
-            return payload(targetId, false, null, true);
-        }
+         Instant lastSeen = null;
 
-        if (isOnline(targetId)) {
-            return payload(targetId, true, null, true);
-        }
+         if (!online) {
+             lastSeen = presenceRepository.findById(targetId)
+                     .map(UserPresence::getLastSeen)
+                     .orElse(null);
+         }
 
-        Instant lastSeen = presenceRepository.findById(targetId)
-                .map(UserPresence::getLastSeen)
-                .orElse(null);
+         return payload(targetId, online, lastSeen, true);
+     }
 
-        return payload(targetId, false, lastSeen, true);
-    }
+     // Preserve existing blocking restrictions for other users.
+     if (isBlockedEitherWay(viewerId, targetId)) {
+         return payload(targetId, false, null, false);
+     }
+
+     if (!isOnlineStatusVisible(targetId)) {
+         return payload(targetId, false, null, true);
+     }
+
+     if (isOnline(targetId)) {
+         return payload(targetId, true, null, true);
+     }
+
+     Instant lastSeen = presenceRepository.findById(targetId)
+             .map(UserPresence::getLastSeen)
+             .orElse(null);
+
+     return payload(targetId, false, lastSeen, true);
+ }
+
 
     // Send an updated status when the user changes their privacy setting.
     public void broadcastCurrentStatus(Long userId) {

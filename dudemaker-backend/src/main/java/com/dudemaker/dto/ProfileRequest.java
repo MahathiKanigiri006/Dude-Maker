@@ -1,3 +1,4 @@
+
 package com.dudemaker.dto;
 
 import jakarta.validation.constraints.DecimalMax;
@@ -5,109 +6,66 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 public class ProfileRequest {
 
     @NotBlank(message = "Display name is required")
-    @Size(
-        min = 2,
-        max = 50,
-        message = "Display name must be between 2 and 50 characters"
-    )
+    @Size(min = 2, max = 50,
+          message = "Display name must be between 2 and 50 characters")
     private String displayName;
 
-
     @NotNull(message = "Age is required")
-    @jakarta.validation.constraints.Min(
-        value = 13,
-        message = "Age must be at least 13"
-    )
-    @jakarta.validation.constraints.Max(
-        value = 100,
-        message = "Age must not exceed 100"
-    )
+    @Min(value = 13, message = "Age must be at least 13")
+    @Max(value = 100, message = "Age must not exceed 100")
     private Integer age;
 
+    private LocalDate dob;
 
     @NotBlank(message = "Gender is required")
-    @Size(
-        max = 30,
-        message = "Gender must not exceed 30 characters"
-    )
+    @Size(max = 30, message = "Gender must not exceed 30 characters")
     private String gender;
 
-
-    @Size(
-        max = 150,
-        message = "College must not exceed 150 characters"
-    )
+    @Size(max = 150, message = "College must not exceed 150 characters")
     private String college;
 
-
     @NotBlank(message = "Location is required")
-    @Size(
-        min = 2,
-        max = 150,
-        message = "Location must be between 2 and 150 characters"
-    )
+    @Size(min = 2, max = 150,
+          message = "Location must be between 2 and 150 characters")
     private String locationText;
 
-
-    @DecimalMin(
-        value = "-90.0",
-        message = "Latitude must be between -90 and 90"
-    )
-    @DecimalMax(
-        value = "90.0",
-        message = "Latitude must be between -90 and 90"
-    )
+    @DecimalMin(value = "-90.0",
+                message = "Latitude must be between -90 and 90")
+    @DecimalMax(value = "90.0",
+                message = "Latitude must be between -90 and 90")
     private BigDecimal latitude;
 
-
-    @DecimalMin(
-        value = "-180.0",
-        message = "Longitude must be between -180 and 180"
-    )
-    @DecimalMax(
-        value = "180.0",
-        message = "Longitude must be between -180 and 180"
-    )
+    @DecimalMin(value = "-180.0",
+                message = "Longitude must be between -180 and 180")
+    @DecimalMax(value = "180.0",
+                message = "Longitude must be between -180 and 180")
     private BigDecimal longitude;
 
-
-    @Size(
-        max = 500,
-        message = "About me must not exceed 500 characters"
-    )
+    @Size(max = 500, message = "About me must not exceed 500 characters")
     private String aboutMe;
 
-
-    @Size(
-        max = 1000,
-        message = "Interests must not exceed 1000 characters"
-    )
+    @Size(max = 1000, message = "Interests must not exceed 1000 characters")
     private String interests;
 
-
-    @Size(
-        max = 500,
-        message = "Profile image URL must not exceed 500 characters"
-    )
+    @Size(max = 500,
+          message = "Profile image URL must not exceed 500 characters")
     private String profileImageUrl;
 
-
-    @Size(
-        max = 500,
-        message = "Cover image URL must not exceed 500 characters"
-    )
+    @Size(max = 500,
+          message = "Cover image URL must not exceed 500 characters")
     private String coverImageUrl;
-
 
     public ProfileRequest() {
     }
-
 
     public String getDisplayName() {
         return displayName;
@@ -117,7 +75,6 @@ public class ProfileRequest {
         this.displayName = displayName;
     }
 
-
     public Integer getAge() {
         return age;
     }
@@ -126,6 +83,13 @@ public class ProfileRequest {
         this.age = age;
     }
 
+    public LocalDate getDob() {
+        return dob;
+    }
+
+    public void setDob(LocalDate dob) {
+        this.dob = dob;
+    }
 
     public String getGender() {
         return gender;
@@ -135,7 +99,6 @@ public class ProfileRequest {
         this.gender = gender;
     }
 
-
     public String getCollege() {
         return college;
     }
@@ -143,7 +106,6 @@ public class ProfileRequest {
     public void setCollege(String college) {
         this.college = college;
     }
-
 
     public String getLocationText() {
         return locationText;
@@ -153,7 +115,6 @@ public class ProfileRequest {
         this.locationText = locationText;
     }
 
-
     public BigDecimal getLatitude() {
         return latitude;
     }
@@ -161,7 +122,6 @@ public class ProfileRequest {
     public void setLatitude(BigDecimal latitude) {
         this.latitude = latitude;
     }
-
 
     public BigDecimal getLongitude() {
         return longitude;
@@ -171,7 +131,6 @@ public class ProfileRequest {
         this.longitude = longitude;
     }
 
-
     public String getAboutMe() {
         return aboutMe;
     }
@@ -179,7 +138,6 @@ public class ProfileRequest {
     public void setAboutMe(String aboutMe) {
         this.aboutMe = aboutMe;
     }
-
 
     public String getInterests() {
         return interests;
@@ -189,7 +147,6 @@ public class ProfileRequest {
         this.interests = interests;
     }
 
-
     public String getProfileImageUrl() {
         return profileImageUrl;
     }
@@ -197,7 +154,6 @@ public class ProfileRequest {
     public void setProfileImageUrl(String profileImageUrl) {
         this.profileImageUrl = profileImageUrl;
     }
-
 
     public String getCoverImageUrl() {
         return coverImageUrl;

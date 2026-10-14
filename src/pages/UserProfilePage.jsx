@@ -48,8 +48,19 @@ export default function UserProfilePage({ own }) {
   const nav = useNavigate()
   const { id } = useParams()
 
-  const onlineMap = usePresence(id ? [id] : [])
-  const isOnline = Boolean(onlineMap[id])
+  const currentUserId = localStorage.getItem('dm_user_id')
+
+  const targetUserId = own
+    ? currentUserId
+    : id
+
+  const onlineMap = usePresence(
+    targetUserId ? [String(targetUserId)] : []
+  )
+
+  const isOnline = Boolean(
+    onlineMap[String(targetUserId)]
+  )
 
   const [me, setMe] = useLS('dm_me', DEFAULT_ME)
   const [, setBlocked] = useLS('dm_blocked', SEED_BLOCKED)

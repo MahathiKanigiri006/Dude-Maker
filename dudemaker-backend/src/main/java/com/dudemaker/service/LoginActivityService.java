@@ -1,43 +1,46 @@
+
 package com.dudemaker.service;
 
 import com.dudemaker.entity.LoginActivity;
-import com.dudemaker.entity.User;
 import com.dudemaker.repository.LoginActivityRepository;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class LoginActivityService {
 
-    private final LoginActivityRepository loginActivityRepository;
+    private final LoginActivityRepository repository;
 
-    public LoginActivityService(LoginActivityRepository loginActivityRepository) {
-        this.loginActivityRepository = loginActivityRepository;
+    public LoginActivityService(
+            LoginActivityRepository repository) {
+        this.repository = repository;
     }
 
-    public LoginActivity recordLogin(LoginActivity loginActivity) {
-        return loginActivityRepository.save(loginActivity);
+    @Transactional
+    public void recordLogin(
+            Long userId,
+            String method,
+            String deviceInfo,
+            String ipAddress) {
+
+        LoginActivity activity = new LoginActivity();
+        activity.setUserId(userId);
+        activity.setLoginMethod(method);
+        activity.setDeviceInfo(
+                deviceInfo == null ? "Unknown device"
+                        : deviceInfo.substring(
+                                0, Math.min(deviceInfo.length(), 255))
+        );
+        activity.setIpAddress(ipAddress);
+
+        repository.save(activity);
     }
 
-    public LoginActivity saveLoginActivity(LoginActivity loginActivity) {
-        return loginActivityRepository.save(loginActivity);
-    }
-
-    public Optional<LoginActivity> getLoginActivityById(Long id) {
-        return loginActivityRepository.findById(id);
-    }
-
-    public List<LoginActivity> getUserLoginActivities(User user) {
-        return loginActivityRepository.findByUserOrderByLoginTimeDesc(user);
-    }
-
-    public List<LoginActivity> getAllLoginActivities() {
-        return loginActivityRepository.findAll();
-    }
-
-    public void deleteLoginActivity(Long id) {
-        loginActivityRepository.deleteById(id);
+    @Transactional(readOnly = true)
+    public List<LoginActivity> getRecentLogins(Long userId) {
+        return repository.findTop20ByUserIdOrderByLoginTimeDesc(userId);
     }
 }
