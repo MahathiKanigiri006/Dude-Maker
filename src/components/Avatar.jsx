@@ -1,3 +1,5 @@
+
+import { useEffect, useState } from 'react'
 import API_BASE_URL from '../api/api'
 
 const HUES = [
@@ -9,6 +11,14 @@ const HUES = [
 
 export default function Avatar({ u, size = 44, online }) {
   const name = u?.name || u?.displayName || '?'
+  const photo = u?.photo || u?.profileImageUrl || ''
+
+  const [imageFailed, setImageFailed] = useState(false)
+
+  // Reset the fallback when the user or their photo changes.
+  useEffect(() => {
+    setImageFailed(false)
+  }, [photo])
 
   const h =
     HUES[
@@ -16,26 +26,17 @@ export default function Avatar({ u, size = 44, online }) {
         HUES.length
     ]
 
-  const getImageUrl = () => {
-    const photo = u?.photo || u?.profileImageUrl || ''
+  let imageUrl = photo
 
-    if (!photo) return ''
-
-    if (photo.startsWith('data:image/')) return photo
-
-    if (photo.startsWith('http://') || photo.startsWith('https://')) {
-      return photo
-    }
-
+  // Resolve backend-relative image paths.
+  if (photo && !photo.startsWith('data:image/')) {
     if (photo.startsWith('/')) {
       const backendBase = API_BASE_URL.replace(/\/api\/?$/, '')
-      return `${backendBase}${photo}`
+      imageUrl = `${backendBase}${photo}`
     }
-
-    return photo
   }
 
-  const imageUrl = getImageUrl()
+  const showImage = Boolean(imageUrl) && !imageFailed
 
   return (
     <span
@@ -56,34 +57,30 @@ export default function Avatar({ u, size = 44, online }) {
         alignItems: 'center',
         justifyContent: 'center',
         fontSize: size * 0.42,
-        background: imageUrl
-          ? '#ffffff'
-          : `linear-gradient(135deg, ${h[0]}, ${h[1]})`
+        fontWeight: 600,
+        color: '#fff',
+        background: `linear-gradient(135deg, ${h[0]}, ${h[1]})`
       }}
     >
-      {imageUrl ? (
+      {showImage ? (
         <img
           src={imageUrl}
           alt={name}
+          onError={() => {
+            console.error('Avatar image failed:', imageUrl)
+            setImageFailed(true)
+          }}
           style={{
             width: '100%',
             height: '100%',
-            minWidth: 0,
-            minHeight: 0,
-            maxWidth: '100%',
-            maxHeight: '100%',
             objectFit: 'cover',
             objectPosition: 'center',
             borderRadius: '50%',
             display: 'block'
           }}
-          onError={(e) => {
-            console.error('Avatar image failed:', imageUrl)
-            e.currentTarget.style.display = 'none'
-          }}
         />
       ) : (
-        name[0].toUpperCase()
+        name.charAt(0).toUpperCase()
       )}
 
       {online && <i className="online" />}

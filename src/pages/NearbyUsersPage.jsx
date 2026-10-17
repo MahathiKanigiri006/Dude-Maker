@@ -1033,7 +1033,7 @@ export default function NearbyUsersPage() {
                       photo: u.profileImageUrl || ''
                     }}
                     size={104}
-                    online={!!onlineMap[u.userId]}
+                    online={Boolean(onlineMap[String(u.userId)])}
                   />
 
 

@@ -49,19 +49,14 @@ export default function UserProfilePage({ own }) {
   const { id } = useParams()
 
   const currentUserId = localStorage.getItem('dm_user_id')
-
-  const targetUserId = own
-    ? currentUserId
-    : id
-
+const targetUserId = own
+  ? currentUserId
+  : id
   const onlineMap = usePresence(
-    targetUserId ? [String(targetUserId)] : []
+    targetUserId ? [targetUserId] : []
   )
 
-  const isOnline = Boolean(
-    onlineMap[String(targetUserId)]
-  )
-
+  const isOnline = onlineMap[String(targetUserId)]===true
   const [me, setMe] = useLS('dm_me', DEFAULT_ME)
   const [, setBlocked] = useLS('dm_blocked', SEED_BLOCKED)
 
@@ -172,18 +167,21 @@ export default function UserProfilePage({ own }) {
           }
         }
 
-        const backendProfile = {
-          id: data.id,
-          userId: data.userId,
-          name: data.displayName,
-          age: data.age,
-          gender: data.gender,
-          college: data.college || 'College Student',
-          area: data.locationText,
-          bio: data.aboutMe,
-          interests,
-          photo: data.profileImageUrl || ''
-        }
+        
+    const backendProfile = {
+      id: data.id,
+      userId: data.userId,
+      name: data.displayName,
+      age: data.age,
+      gender: data.gender,
+      college: data.college || 'College Student',
+      area: data.locationText,
+      bio: data.aboutMe,
+      interests,
+      photo: data.profileImageUrl || '',
+      coverImageUrl: data.coverImageUrl || ''
+    }
+
 
         if (cancelled) return
 
@@ -195,6 +193,7 @@ export default function UserProfilePage({ own }) {
           )
         }
 
+        
         if (own) {
           setMe(previous => ({
             ...previous,
@@ -205,9 +204,11 @@ export default function UserProfilePage({ own }) {
             location: backendProfile.area,
             about: backendProfile.bio,
             interests: backendProfile.interests,
-            photo: backendProfile.photo
+            photo: backendProfile.photo,
+            coverImageUrl: backendProfile.coverImageUrl
           }))
         }
+
       } catch (err) {
         console.error('Profile loading error:', err)
 
@@ -446,7 +447,20 @@ export default function UserProfilePage({ own }) {
       <div className="pcol">
         {/* Profile header */}
         <section className="card pcover">
-          <div className="cover">
+          
+        <div
+          className="cover"
+          style={{
+            backgroundImage: p.coverImageUrl
+              ? `url("${p.coverImageUrl}")`
+              : 'linear-gradient(110deg, #4f9cff, #9146ff)',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
+            minHeight: '160px'
+          }}
+        >
+
             <div
               ref={menuRef}
               style={{
@@ -611,7 +625,7 @@ export default function UserProfilePage({ own }) {
 
           <div className="pinfo">
             <div className="pavatar">
-              <Avatar u={p} size={124} />
+              <Avatar u={p} size={124} online={isOnline} />
 
               {!isBlocked && (
                 <span className="onl">

@@ -1,61 +1,57 @@
+
 import { useEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
 import API_BASE_URL from '../api/api'
 
-// Keeps ONE socket open on every page while the user is logged in.
-// It renders nothing. Its only job is to make the server see you as online.
 export default function PresenceConnector() {
-
-  const location = useLocation()
   const clientRef = useRef(null)
   const tokenRef = useRef(null)
 
-  // Runs on every page change, so login and logout are noticed
   useEffect(() => {
-
     const token = localStorage.getItem('dm_token')
 
-    // Logged out -> disconnect (the server marks you Offline)
-    if (!token) {
-      if (clientRef.current) {
-        clientRef.current.deactivate()
-        clientRef.current = null
-        tokenRef.current = null
-      }
-      return
-    }
+    if (!token) return
 
-    // Already connected with this same token -> nothing to do
+    // Keep one connection for the authenticated app session.
     if (clientRef.current && tokenRef.current === token) return
-
-    // Token changed (a different user logged in) -> reconnect
-    if (clientRef.current) {
-      clientRef.current.deactivate()
-    }
 
     const base = API_BASE_URL.replace(/\/api\/?$/, '')
     const wsUrl = base.replace(/^http/, 'ws') + '/ws'
 
     const client = new Client({
       brokerURL: wsUrl,
-      connectHeaders: { Authorization: `Bearer ${token}` },
-      reconnectDelay: 3000
+      connectHeaders: {
+        Authorization: `Bearer ${token}`
+      },
+      reconnectDelay: 3000,
+
+      onConnect: () => {
+        console.log('PRESENCE CONNECTOR: Connected')
+      },
+
+      onStompError: frame => {
+        console.error(
+          'PRESENCE CONNECTOR STOMP ERROR:',
+          frame.headers?.message || frame.body
+        )
+      },
+
+      onWebSocketError: error => {
+        console.error('PRESENCE CONNECTOR WEBSOCKET ERROR:', error)
+      }
     })
 
-    client.activate()
     clientRef.current = client
     tokenRef.current = token
+    client.activate()
 
-  }, [location.pathname])
-
-  // Disconnect when the whole app closes
-  useEffect(() => {
     return () => {
-      if (clientRef.current) {
-        clientRef.current.deactivate()
+      if (clientRef.current === client) {
         clientRef.current = null
+        tokenRef.current = null
       }
+
+      client.deactivate()
     }
   }, [])
 

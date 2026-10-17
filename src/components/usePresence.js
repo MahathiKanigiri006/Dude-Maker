@@ -8,116 +8,102 @@ export default function usePresence(userIds) {
   const clientRef = useRef(null)
   const idsRef = useRef([])
 
-  // Normalize IDs so strings and numbers match consistently.
-  const key = [...new Set(
+  const idsKey = [...new Set(
     (userIds || [])
       .filter(id => id !== null && id !== undefined && id !== '')
-      .map(id => String(id))
+      .map(String)
   )].join(',')
 
-  const askAll = () => {
+  // Keep the latest user IDs available to the connection.
+  useEffect(() => {
+    idsRef.current = idsKey ? idsKey.split(',') : []
+
     const client = clientRef.current
+    if (!client?.connected) return
 
-    if (!client || !client.connected) return
+    requestStatuses(client, idsRef.current)
+  }, [idsKey])
 
-    idsRef.current.forEach(id => {
-      const userId = Number(id)
+  function requestStatuses(client, ids) {
+    if (!client?.connected) return
 
-      if (!Number.isFinite(userId)) return
+    ids.forEach(id => {
+      const otherUserId = Number(id)
+      if (!Number.isFinite(otherUserId)) return
 
       client.publish({
         destination: '/app/presence.check',
-        body: JSON.stringify({
-          otherUserId: userId
-        })
+        body: JSON.stringify({ otherUserId })
       })
     })
   }
 
-  // Keep the current user IDs and check their status when the list changes.
-  useEffect(() => {
-    idsRef.current = key ? key.split(',') : []
-
-    setOnlineMap({})
-
-    askAll()
-  }, [key])
-
-  // Maintain one WebSocket connection for this hook instance.
   useEffect(() => {
     const token = localStorage.getItem('dm_token')
-
     if (!token) return
 
     const base = API_BASE_URL.replace(/\/api\/?$/, '')
     const wsUrl = base.replace(/^http/, 'ws') + '/ws'
 
+    let active = true
+    let timer
+
     const client = new Client({
       brokerURL: wsUrl,
-
       connectHeaders: {
         Authorization: `Bearer ${token}`
       },
-
       reconnectDelay: 3000,
 
       onConnect: () => {
+        if (!active) return
+
         client.subscribe('/user/queue/presence', frame => {
+          if (!active) return
+
           try {
-            const presence = JSON.parse(frame.body)
-
-            if (
-              presence.userId === null ||
-              presence.userId === undefined
-            ) {
-              return
-            }
-
-            const userId = String(presence.userId)
-            const isOnline =
-              !!presence.online &&
-              presence.visible !== false
+            const status = JSON.parse(frame.body)
+            if (status.userId == null) return
 
             setOnlineMap(prev => ({
               ...prev,
-              [userId]: isOnline
+              [String(status.userId)]:
+                (status.online === true ||
+                  status.online === 'true') &&
+                status.visible !== false
             }))
           } catch (error) {
-            console.error(
-              'Failed to parse presence response:',
-              error
-            )
+            console.error('Presence response error:', error)
           }
         })
 
-        // Check all currently displayed users after connecting.
-        askAll()
+        requestStatuses(client, idsRef.current)
+
+        clearInterval(timer)
+        timer = setInterval(() => {
+          requestStatuses(client, idsRef.current)
+        }, 5000)
+      },
+
+      onWebSocketClose: () => {
+        clearInterval(timer)
       },
 
       onStompError: frame => {
         console.error(
-          'Presence WebSocket error:',
+          'Presence error:',
           frame.headers?.message || frame.body
         )
-      },
-
-      onWebSocketError: error => {
-        console.error('Presence WebSocket connection error:', error)
       }
     })
 
     clientRef.current = client
     client.activate()
 
-    const timer = setInterval(() => {
-      askAll()
-    }, 30000)
-
     return () => {
+      active = false
       clearInterval(timer)
-
       clientRef.current = null
-
       client.deactivate()
     }
   }, [])

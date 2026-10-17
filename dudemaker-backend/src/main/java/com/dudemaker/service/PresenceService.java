@@ -196,7 +196,7 @@ public class PresenceService {
 
     // Return the target's status without exposing hidden last-seen data.
     public Map<String, Object> statusFor(Long viewerId, Long targetId) {
-        if (targetId == null || viewerId == null) {
+    	if (targetId == null || viewerId == null) {
          return payload(targetId, false, null, false);
      }
 
@@ -234,7 +234,7 @@ public class PresenceService {
 
      return payload(targetId, false, lastSeen, true);
  }
-
+ 
 
     // Send an updated status when the user changes their privacy setting.
     public void broadcastCurrentStatus(Long userId) {

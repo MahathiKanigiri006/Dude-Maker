@@ -187,7 +187,29 @@ h1{font-size:clamp(24px,3vw,32px);font-weight:800}
 
 /* profile */
 .profile-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}.pcol{display:grid;gap:16px;min-width:0}
-.cover{height:100px;background:linear-gradient(120deg,#4a9bff,#9b5cff 70%);position:relative;border-radius:18px 18px 0 0}.cover:after{content:'';position:absolute;inset:auto 0 0;height:60%;background:radial-gradient(120% 100% at 30% 130%,#fff 45%,transparent 46%)}
+
+.cover {
+  height: 160px;
+  background: linear-gradient(120deg, #4a9bff, #9b5cff 70%);
+  position: relative;
+  border-radius: 18px 18px 0 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.cover:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 60%;
+  background: radial-gradient(
+    120% 100% at 30% 130%,
+    #fff 45%,
+    transparent 46%
+  );
+  pointer-events: none;
+}
 .cover-dots{position:absolute;right:16px;top:14px;color:#fff;z-index:1}
 .pcover{overflow:hidden}.pinfo{display:flex;gap:22px;padding:0 24px 22px;margin-top:-56px;position:relative;z-index:1}
 .pavatar{position:relative;flex:none;text-align:center}.pavatar .avatar{border:5px solid #fff;box-shadow:var(--sh)}

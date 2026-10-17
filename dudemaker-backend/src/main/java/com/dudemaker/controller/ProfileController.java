@@ -12,6 +12,8 @@ import com.dudemaker.service.ProfileService;
 import com.dudemaker.service.NotificationService;
 import jakarta.validation.Valid;
 
+import java.io.IOException;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -19,17 +21,11 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.util.UUID;
-
+import com.dudemaker.service.SupabaseStorageService;
 @RestController
 @RequestMapping("/api/profiles")
 public class ProfileController {
-
+	private final SupabaseStorageService supabaseStorageService;
     private final ProfileService profileService;
     private final UserRepository userRepository;
     private final UserSettingsRepository settingsRepository;
@@ -38,12 +34,14 @@ public class ProfileController {
             ProfileService profileService,
             UserRepository userRepository,
             UserSettingsRepository settingsRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            SupabaseStorageService supabaseStorageService) {
 
         this.profileService = profileService;
         this.userRepository = userRepository;
         this.settingsRepository = settingsRepository;
         this.notificationService = notificationService;
+        this.supabaseStorageService = supabaseStorageService;
     }
 
     // Get the authenticated user.
@@ -201,7 +199,8 @@ public class ProfileController {
         return ResponseEntity.ok("Profile deleted successfully.");
     }
 
-    // Upload a profile image.
+
+    // Upload a profile image to Supabase Storage.
     @PostMapping("/{userId}/image")
     public ResponseEntity<String> uploadProfileImage(
             @PathVariable Long userId,
@@ -209,55 +208,79 @@ public class ProfileController {
             Authentication authentication) {
 
         requireSelf(userId, authentication);
+        return uploadImageToSupabase(userId, image, "profile");
+    }
+
+    // Upload a cover image to Supabase Storage.
+    @PostMapping("/{userId}/cover-image")
+    public ResponseEntity<String> uploadCoverImage(
+            @PathVariable Long userId,
+            @RequestParam("image") MultipartFile image,
+            Authentication authentication) {
+
+        requireSelf(userId, authentication);
+        return uploadImageToSupabase(userId, image, "cover");
+    }
+
+    // Shared validation and upload logic.
+    private ResponseEntity<String> uploadImageToSupabase(
+            Long userId,
+            MultipartFile image,
+            String imageType) {
+
+        if (image.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body("Please select an image.");
+        }
+
+        if (image.getSize() > 15L * 1024 * 1024) {
+            return ResponseEntity.badRequest()
+                    .body("Image must not exceed 15MB.");
+        }
+
+        String contentType = image.getContentType();
+        String extension;
+
+        if ("image/jpeg".equals(contentType)) {
+            extension = "jpg";
+        } else if ("image/png".equals(contentType)) {
+            extension = "png";
+        } else if ("image/webp".equals(contentType)) {
+            extension = "webp";
+        } else {
+            return ResponseEntity.badRequest()
+                    .body("Only JPG, PNG, and WebP images are allowed.");
+        }
 
         try {
-            if (image.isEmpty()) {
-                return ResponseEntity.badRequest()
-                        .body("Please select an image.");
-            }
-
-            String contentType = image.getContentType();
-
-            if (!"image/jpeg".equals(contentType)
-                    && !"image/png".equals(contentType)) {
-
-                return ResponseEntity.badRequest()
-                        .body("Only JPG and PNG images are allowed.");
-            }
-
-            if (image.getSize() > 5 * 1024 * 1024) {
-                return ResponseEntity.badRequest()
-                        .body("Image must be smaller than 5MB.");
-            }
-
-            Path uploadPath = Paths.get("uploads/profile");
-            Files.createDirectories(uploadPath);
-
-            String extension =
-                    "image/png".equals(contentType) ? ".png" : ".jpg";
-
-            String fileName = userId + "_"
-                    + UUID.randomUUID() + extension;
-
-            Files.copy(
-                    image.getInputStream(),
-                    uploadPath.resolve(fileName),
-                    StandardCopyOption.REPLACE_EXISTING
+            String imageUrl = supabaseStorageService.uploadImage(
+                    userId,
+                    image.getBytes(),
+                    contentType,
+                    imageType,
+                    extension
             );
 
-            String imageUrl = "/uploads/profile/" + fileName;
+            Profile profile = profileService.getProfileEntity(userId);
 
-            Profile profile =
-                    profileService.getProfileEntity(userId);
+            if ("profile".equals(imageType)) {
+                profile.setProfileImageUrl(imageUrl);
+            } else {
+                profile.setCoverImageUrl(imageUrl);
+            }
 
-            profile.setProfileImageUrl(imageUrl);
             profileService.saveProfileEntity(profile);
 
             return ResponseEntity.ok(imageUrl);
 
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return ResponseEntity.internalServerError()
+                    .body("Image upload was interrupted.");
         } catch (IOException e) {
             return ResponseEntity.internalServerError()
-                    .body("Failed to upload image.");
+                    .body("Failed to upload image to storage.");
         }
     }
+
 }

@@ -86,6 +86,7 @@ function calculateAge(dateOfBirth) {
 export default function EditProfilePage() {
   const nav = useNavigate()
   const file = useRef()
+  const coverFile = useRef()
   const [dob, setDob] = useState('')
   const [me, setMe] = useLS('dm_me', DEFAULT_ME)
   const [f, setF] = useState({
@@ -143,7 +144,11 @@ export default function EditProfilePage() {
           location: data.locationText || previous.location,
           about: data.aboutMe || '',
           interests: data.interests == null ? (previous.interests || []) : loadedInterests,
-          photo: previous.photo || data.profileImageUrl || ''
+          photo:
+            data.profileImageUrl ||
+            previous.profileImageUrl ||
+            '',
+          coverImageUrl: data.coverImageUrl || previous.coverImageUrl || ''
         }))
 
         setMe(previous => ({
@@ -183,10 +188,11 @@ export default function EditProfilePage() {
     const x = e.target.files[0]
     if (!x) return
     if (
-      !/^image\/(jpeg|png)$/.test(x.type) ||
-      x.size > 5 * 1024 * 1024
+      !/^image\/(jpeg|png|webp)$/.test(x.type) ||
+      x.size > 15 * 1024 * 1024
     ) {
-      alert('Use a JPG or PNG under 5MB.')
+      alert('Use a JPG, PNG, or WebP image up to 15MB.')
+      e.target.value = ''
       return
     }
     const r = new FileReader()
@@ -198,6 +204,35 @@ export default function EditProfilePage() {
     }
     r.readAsDataURL(x)
   }
+  
+  // SELECT COVER PHOTO
+  
+const coverPhoto = e => {
+  const image = e.target.files?.[0]
+  if (!image) return
+
+  if (
+    !/^image\/(jpeg|png|webp)$/.test(image.type) ||
+    image.size > 15 * 1024 * 1024
+  ) {
+    alert('Use a JPG, PNG, or WebP image up to 15MB.')
+    e.target.value = ''
+    return
+  }
+
+  const reader = new FileReader()
+
+  reader.onload = () => {
+    setF(previous => ({
+      ...previous,
+      coverImageUrl: reader.result
+    }))
+  }
+
+  reader.readAsDataURL(image)
+}
+
+
   // SAVE PROFILE
   const save = async () => {
     if (!f.name || !f.name.trim()) {
@@ -294,7 +329,11 @@ export default function EditProfilePage() {
         const imageResponse = await fetch(f.photo)
         const blob = await imageResponse.blob()
         const extension =
-          blob.type === 'image/png' ? 'png' : 'jpg'
+          blob.type === 'image/png'
+            ? 'png'
+            : blob.type === 'image/webp'
+              ? 'webp'
+              : 'jpg'
         const imageFile = new File(
           [blob],
           `profile.${extension}`,
@@ -325,6 +364,56 @@ export default function EditProfilePage() {
           uploadedImageUrl
         )
       }
+
+      // 3. UPLOAD NEW COVER IMAGE
+      let uploadedCoverUrl =
+        data.coverImageUrl || me.coverImageUrl || ''
+
+      if (
+        f.coverImageUrl &&
+        f.coverImageUrl.startsWith('data:image/')
+      ) {
+        const coverResponse = await fetch(f.coverImageUrl)
+        const coverBlob = await coverResponse.blob()
+
+        const extension =
+          coverBlob.type === 'image/png'
+            ? 'png'
+            : coverBlob.type === 'image/webp'
+              ? 'webp'
+              : 'jpg'
+
+        const coverFileToUpload = new File(
+          [coverBlob],
+          `cover.${extension}`,
+          { type: coverBlob.type }
+        )
+
+        const formData = new FormData()
+        formData.append('image', coverFileToUpload)
+
+        const uploadResponse = await fetch(
+          `${API_BASE_URL}/profiles/${userId}/cover-image`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`
+            },
+            body: formData
+          }
+        )
+
+        const uploadText = await uploadResponse.text()
+
+        if (!uploadResponse.ok) {
+          throw new Error(
+            uploadText || 'Cover image upload failed.'
+          )
+        }
+
+        uploadedCoverUrl = uploadText
+      }
+
       // 3. CONVERT INTERESTS
       let interests = []
       try {
@@ -352,11 +441,8 @@ export default function EditProfilePage() {
         about: data.aboutMe || '',
         interests,
         profileImageUrl: uploadedImageUrl,
-        coverImageUrl: data.coverImageUrl || me.coverImageUrl || '',
-        photo:
-          f.photo && f.photo.startsWith('data:image/')
-            ? f.photo
-            : (uploadedImageUrl || me.photo || ''),
+        coverImageUrl: uploadedCoverUrl,
+        photo: uploadedImageUrl || '',
         latitude: coordinates.latitude,
         longitude: coordinates.longitude
       })
@@ -440,18 +526,42 @@ export default function EditProfilePage() {
               Click to change your profile photo
             </small>
           </div>
+          
           <div>
             <label>Cover Photo</label>
-            <div className="cover-edit">
+
+            <div
+              className="cover-edit"
+              onClick={() => coverFile.current?.click()}
+             style={{
+              cursor: 'pointer',
+              background: 'linear-gradient(135deg, #5b8cff, #8a3ffc)',
+              backgroundImage: (f.coverImageUrl || me.coverImageUrl)
+                ? `url("${f.coverImageUrl || me.coverImageUrl}")`
+                : 'linear-gradient(135deg, #5b8cff, #8a3ffc)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center'
+            }}
+            >
               <span className="btn-cover">
                 <Camera size={14} />
                 Change Cover
               </span>
             </div>
+
+            <input
+              ref={coverFile}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              onChange={coverPhoto}
+            />
+
             <small className="muted center-t">
               Click to change your cover photo
             </small>
           </div>
+
         </div>
         {/* BASIC DETAILS */}
         <div className="form3">
@@ -619,7 +729,14 @@ export default function EditProfilePage() {
             />
             Profile Preview
           </h3>
-          <div className="cover mini" />
+          <div
+            className="cover mini"
+            style={{
+              backgroundImage: `url("${f.coverImageUrl || me.coverImageUrl || ''}")`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center'
+            }}
+          />
           <div className="prev-body">
             <div className="prev-av">
               <Avatar

@@ -32,9 +32,8 @@ export default function HomePage() {
 
   // Presence information for loaded users.
   const onlineMap = usePresence(
-    users.map(user => user.userId).filter(Boolean)
-  )
-
+  users.map(user => user.userId ?? user.id).filter(Boolean)
+)
   // Filter loaded users by name, interests, bio, college, or location.
   const filteredUsers = users.filter(user => {
     if (!searchQuery) return true
@@ -287,11 +286,11 @@ export default function HomePage() {
       {!loading && !error && filteredUsers.length > 0 && (
         <div className="cards4">
           {filteredUsers.map(user => {
-            const userId = user.userId
-            const name = user.displayName || user.name || 'User'
-            const age = user.age || ''
-            const gender = user.gender || ''
-            const isOnline = Boolean(onlineMap[userId])
+            const userId = user.userId ?? user.id
+const name = user.displayName || user.name || 'User'
+const age = user.age || ''
+const gender = user.gender || ''
+const isOnline = Boolean(onlineMap[String(userId)])
 
             return (
               <article

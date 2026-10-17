@@ -765,11 +765,22 @@ export default function ChatPage({ id }) {
         throw new Error(errorText || 'Failed to delete conversation.')
       }
 
+      // Clear the open chat immediately.
+      setMsgs([])
+      setU(null)
+      setPresence({
+        online: false,
+        lastSeen: null,
+        visible: false
+      })
+      setPartnerTyping(false)
+
+      // Refresh the conversation list and notifications.
       window.dispatchEvent(new Event('messagesUpdated'))
       window.dispatchEvent(new Event('notificationsUpdated'))
 
       popup.toast('Conversation deleted successfully.', 'success')
-      navigate('/messages')
+      navigate('/messages', { replace: true })
     } catch (error) {
       console.error('Delete conversation error:', error)
 
