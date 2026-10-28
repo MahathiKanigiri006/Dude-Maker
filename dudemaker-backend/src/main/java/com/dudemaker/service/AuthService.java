@@ -1,4 +1,3 @@
-
 package com.dudemaker.service;
 
 import com.dudemaker.dto.AuthResponse;
@@ -8,27 +7,25 @@ import com.dudemaker.dto.RegisterRequest;
 import com.dudemaker.entity.User;
 import com.dudemaker.repository.UserRepository;
 import com.dudemaker.security.JwtService;
-import java.security.GeneralSecurityException;
 
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
-import com.dudemaker.service.LoginActivityService;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.time.LocalDate;
-import java.time.Period;
+import java.security.GeneralSecurityException;
 import java.util.Collections;
 
 @Service
@@ -38,6 +35,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginActivityService loginActivityService;
+
     @Value("${google.client-id}")
     private String googleClientId;
 
@@ -53,8 +51,27 @@ public class AuthService {
         this.loginActivityService = loginActivityService;
     }
 
-    // REGISTER
+    // =====================================================
+    // REGISTER USING EMAIL AND PASSWORD
+    // =====================================================
+
     public AuthResponse register(RegisterRequest request) {
+
+        if (request == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Registration details are required"
+            );
+        }
+
+        if (request.getEmail() == null
+                || request.getEmail().isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Email is required"
+            );
+        }
 
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new ResponseStatusException(
@@ -71,6 +88,7 @@ public class AuthService {
         }
 
         User user = new User();
+
         user.setEmail(request.getEmail());
         user.setPasswordHash(
                 passwordEncoder.encode(request.getPassword())
@@ -82,7 +100,9 @@ public class AuthService {
 
         User savedUser = userRepository.save(user);
 
-        String token = jwtService.generateToken(savedUser.getEmail());
+        String token = jwtService.generateToken(
+                savedUser.getEmail()
+        );
 
         return new AuthResponse(
                 token,
@@ -92,8 +112,23 @@ public class AuthService {
         );
     }
 
-    // LOGIN
+    // =====================================================
+    // LOGIN USING EMAIL AND PASSWORD
+    // =====================================================
+
     public AuthResponse login(LoginRequest request) {
+
+        if (request == null
+                || request.getEmail() == null
+                || request.getEmail().isBlank()
+                || request.getPassword() == null
+                || request.getPassword().isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Email and password are required"
+            );
+        }
 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() ->
@@ -121,19 +156,27 @@ public class AuthService {
             );
         }
 
-        String token = jwtService.generateToken(user.getEmail());
         recordLoginActivity(user, "EMAIL");
 
-        return new AuthResponse(
-                token,
-                user.getId(),
-                user.getEmail(),
+        return createAuthResponse(
+                user,
                 "Login successful"
         );
     }
 
+    // =====================================================
     // GOOGLE LOGIN
+    //
+    // IMPORTANT:
+    // - Only existing accounts can log in.
+    // - Google login does not create new accounts.
+    // - The Google email must be verified.
+    // - The Google email must match an existing account.
+    // =====================================================
+
     public AuthResponse googleLogin(GoogleLoginRequest request) {
+
+        // Validate the request.
 
         if (request == null
                 || request.getCredential() == null
@@ -145,18 +188,23 @@ public class AuthService {
             );
         }
 
+        // Verify the Google ID token.
+
         GoogleIdToken.Payload payload;
 
         try {
+
             GoogleIdTokenVerifier verifier =
                     new GoogleIdTokenVerifier.Builder(
                             new NetHttpTransport(),
                             GsonFactory.getDefaultInstance()
                     )
-                    .setAudience(
-                            Collections.singletonList(googleClientId)
-                    )
-                    .build();
+                            .setAudience(
+                                    Collections.singletonList(
+                                            googleClientId
+                                    )
+                            )
+                            .build();
 
             GoogleIdToken idToken =
                     verifier.verify(request.getCredential());
@@ -171,19 +219,26 @@ public class AuthService {
             payload = idToken.getPayload();
 
         } catch (ResponseStatusException exception) {
+
             throw exception;
+
         } catch (GeneralSecurityException | IOException exception) {
+
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Unable to verify Google credential"
             );
         }
 
+        // Extract and validate the verified Google identity.
+
         String email = payload.getEmail();
         String googleId = payload.getSubject();
 
-        if (email == null || email.isBlank()
-                || googleId == null || googleId.isBlank()
+        if (email == null
+                || email.isBlank()
+                || googleId == null
+                || googleId.isBlank()
                 || !Boolean.TRUE.equals(payload.getEmailVerified())) {
 
             throw new ResponseStatusException(
@@ -192,91 +247,68 @@ public class AuthService {
             );
         }
 
-        User user = userRepository.findByEmail(email).orElse(null);
+        // Find an existing Dude Maker account by email.
+        // Google login must NOT register a new account.
 
-        // EXISTING ACCOUNT
-        if (user != null) {
-
-            if (!"GOOGLE".equalsIgnoreCase(user.getAuthProvider())) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "This email already uses password login. Please log in with your password."
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "No existing account found with this Google email. Please sign up first."
+                        )
                 );
-            }
 
-            if (user.getProviderId() != null
-                    && !user.getProviderId().equals(googleId)) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Google account does not match this user"
-                );
-            }
+        // Reject inactive accounts.
 
-            if (!Boolean.TRUE.equals(user.getActive())) {
-                throw new ResponseStatusException(
-                        HttpStatus.FORBIDDEN,
-                        "Account is inactive"
-                );
-            }
-
-            if (user.getProviderId() == null) {
-                user.setProviderId(googleId);
-                userRepository.save(user);
-            }
-
-            recordLoginActivity(user, "GOOGLE");
-            return createAuthResponse(user, "Google login successful");
-        }
-
-        // NEW ACCOUNT: FIRST REQUEST REQUIRES DOB AND TERMS
-        if (request.getDob() == null
-                || !Boolean.TRUE.equals(request.getTermsAccepted())) {
-
+        if (!Boolean.TRUE.equals(user.getActive())) {
             throw new ResponseStatusException(
-                    HttpStatus.PRECONDITION_REQUIRED,
-                    "Date of birth and acceptance of terms are required"
+                    HttpStatus.FORBIDDEN,
+                    "Account is inactive"
             );
         }
 
-        LocalDate dob = request.getDob();
+        // If this is already a Google account with a stored
+        // Google ID, ensure that the ID matches.
+        //
+        // Existing LOCAL accounts are allowed to proceed when
+        // their email matches the verified Google email.
+        //
+        // Do not change authProvider or providerId here.
 
-        if (!dob.isBefore(LocalDate.now())) {
+        if ("GOOGLE".equalsIgnoreCase(user.getAuthProvider())
+                && user.getProviderId() != null
+                && !user.getProviderId().equals(googleId)) {
+
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Date of birth must be before today"
+                    HttpStatus.CONFLICT,
+                    "Google account does not match this user"
             );
         }
 
-        if (Period.between(dob, LocalDate.now()).getYears() < 13) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "You must be at least 13 years old"
-            );
-        }
+        // Record the successful Google login.
 
-        // CREATE NEW GOOGLE USER
-        User newUser = new User();
-        newUser.setEmail(email);
-        newUser.setPasswordHash(null);
-        newUser.setDob(dob);
-        newUser.setTermsAccepted(true);
-        newUser.setAuthProvider("GOOGLE");
-        newUser.setProviderId(googleId);
-        newUser.setActive(true);
+        recordLoginActivity(user, "GOOGLE");
 
-        User savedUser = userRepository.save(newUser);
-
-        recordLoginActivity(savedUser, "GOOGLE");
+        // Generate a JWT and return the existing account.
+        // No new user is created by this method.
 
         return createAuthResponse(
-                savedUser,
-                "Google registration successful"
+                user,
+                "Google login successful"
         );
     }
 
-    private AuthResponse createAuthResponse(User user, String message) {
+    // =====================================================
+    // CREATE AUTHENTICATION RESPONSE
+    // =====================================================
 
-        String token = jwtService.generateToken(user.getEmail());
+    private AuthResponse createAuthResponse(
+            User user,
+            String message) {
+
+        String token = jwtService.generateToken(
+                user.getEmail()
+        );
 
         return new AuthResponse(
                 token,
@@ -285,12 +317,20 @@ public class AuthService {
                 message
         );
     }
-    private void recordLoginActivity(User user, String method) {
+
+    // =====================================================
+    // RECORD LOGIN ACTIVITY
+    // =====================================================
+
+    private void recordLoginActivity(
+            User user,
+            String method) {
 
         HttpServletRequest request = null;
 
         if (RequestContextHolder.getRequestAttributes()
                 instanceof ServletRequestAttributes attributes) {
+
             request = attributes.getRequest();
         }
 
@@ -309,9 +349,11 @@ public class AuthService {
                 ipAddress
         );
     }
-    
 
+    // =====================================================
     // CHANGE PASSWORD
+    // =====================================================
+
     public void changePassword(
             Authentication authentication,
             String currentPassword,
@@ -326,8 +368,10 @@ public class AuthService {
             );
         }
 
-        if (currentPassword == null || currentPassword.isBlank()
-                || newPassword == null || newPassword.isBlank()) {
+        if (currentPassword == null
+                || currentPassword.isBlank()
+                || newPassword == null
+                || newPassword.isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -344,11 +388,14 @@ public class AuthService {
             );
         }
 
-        User user = userRepository.findByEmail(authentication.getName())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Please log in again."
-                ));
+        User user = userRepository
+                .findByEmail(authentication.getName())
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.UNAUTHORIZED,
+                                "Please log in again."
+                        )
+                );
 
         if (!"LOCAL".equalsIgnoreCase(user.getAuthProvider())
                 || user.getPasswordHash() == null
@@ -361,7 +408,8 @@ public class AuthService {
         }
 
         if (!passwordEncoder.matches(
-                currentPassword, user.getPasswordHash())) {
+                currentPassword,
+                user.getPasswordHash())) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -370,7 +418,8 @@ public class AuthService {
         }
 
         if (passwordEncoder.matches(
-                newPassword, user.getPasswordHash())) {
+                newPassword,
+                user.getPasswordHash())) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -378,7 +427,10 @@ public class AuthService {
             );
         }
 
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setPasswordHash(
+                passwordEncoder.encode(newPassword)
+        );
+
         userRepository.save(user);
     }
 }
