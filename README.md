@@ -225,7 +225,24 @@ Dude-Maker/
 
 ## Author
 
-**Mahathi Kanigiri**
+## 👥 Team & Contributions
+
+### Team Lead
+
+**Mahathi Kanigiri** — Team Lead
+
+- Led and coordinated the team throughout the project.
+- Contributed to UI/UX design .
+- Worked on database design and integration.
+- Contributed to backend development and frontend-backend integration.
+- Assisted with CI/CD and deployment.
+
+### Team Members
+
+- **Keerthi** — Backend Development .
+- **Sreeja** — Frontend Development .
+- **Ragini** — Frontend Development .
+
 
 - GitHub: [MahathiKanigiri006](https://github.com/MahathiKanigiri006)
 - Project Repository: [Dude Maker](https://github.com/MahathiKanigiri006/Dude-Maker)
