@@ -76,7 +76,11 @@ public class SecurityConfig {
                 new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-                List.of("http://localhost:5173","http://localhost:5174")
+                List.of(
+                    "http://localhost:5173",
+                    "http://localhost:5174",
+                    "https://dude-maker.vercel.app"
+                )
         );
 
         configuration.setAllowedMethods(
